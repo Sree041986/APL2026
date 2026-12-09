@@ -17,6 +17,10 @@ No server, no install, no build step. Open `index.html` in a browser, or host it
 - **Download PNG** at full resolution.
 - Text settings are remembered in the browser. Photos stay in the page only and are never uploaded anywhere.
 
+## Logos from this repo
+
+Put the APL logo and the 8 team logos in the [`logos/`](logos/) folder, named after each team (see [logos/README.md](logos/README.md)). On GitHub Pages the tool loads them automatically. When you pick a team name, its logo appears on the poster, and the APL logo becomes the event logo.
+
 ## Tips for the event
 
 - Cut-out player photos (transparent PNG) look best on award posters.

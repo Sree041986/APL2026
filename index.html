@@ -276,6 +276,32 @@ wireDrop($('#logoLibDrop'),async fs=>{for(const f of fs)logoLib.set(norm(nameFro
   $('#logoLibInfo').textContent=`${logoLib.size} team logo(s) loaded. Pick a team name and its logo appears.`;applyLib();});
 ['#aName','#bName'].forEach(id=>$(id).addEventListener('input',applyLib));
 
+/* ---------- auto-load logos from the repo's logos/ folder (GitHub Pages) ---------- */
+const TEAMS=[...document.querySelectorAll('#teamList option')].map(o=>o.value);
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const tryImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
+async function repoLogoFiles(){
+  const m=location.hostname.match(/^([^.]+)\.github\.io$/i),repo=location.pathname.split('/').filter(Boolean)[0];
+  if(m&&repo){try{const res=await fetch(`https://api.github.com/repos/${m[1]}/${repo}/contents/logos`);
+    if(res.ok){const list=await res.json();return list.filter(f=>f.type==='file'&&/\.(png|jpe?g|webp)$/i.test(f.name)).map(f=>f.name);}}catch(e){}}
+  return null;}
+async function loadRepoLogos(){
+  if(!/^https?:$/.test(location.protocol))return;
+  let files=await repoLogoFiles(),n=0;
+  if(files){
+    for(const f of files){const img=await tryImg('logos/'+encodeURIComponent(f));if(!img)continue;
+      const key=norm(f.replace(/\.[^.]+$/,''));
+      if(/apl|event|league|tournament/.test(key)&&!TEAMS.some(t=>key.includes(norm(t)))){if(!imgs.evLogo)imgs.evLogo=img;}
+      else{logoLib.set(key,img);n++;}}
+  }else{
+    const ev=await tryImg('logos/apl.png');if(ev&&!imgs.evLogo)imgs.evLogo=ev;
+    for(const t of TEAMS){for(const ext of['png','jpg','jpeg','webp']){const img=await tryImg(`logos/${slugify(t)}.${ext}`);if(img){logoLib.set(norm(t),img);n++;break;}}}
+  }
+  if(n||imgs.evLogo){$('#logoLibInfo').textContent=`${n} team logo(s) loaded from the repo's logos folder. Drop files here to add or replace.`;
+    refreshThumbs();applyLib();queue();toast(`Loaded ${n} team logo(s)${imgs.evLogo?' and event logo':''}`);}
+}
+loadRepoLogos();
+
 /* ---------- roster ---------- */
 const nameFromFile=f=>f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
 wireDrop($('#rosterDrop'),async fs=>{for(const f of fs){roster.push({name:nameFromFile(f),img:await readImg(f)});}renderRoster();toast(`${fs.length} player photo(s) added`);});
