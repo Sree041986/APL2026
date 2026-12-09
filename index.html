@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Poster Creator</title>
+<meta name="claude:search" content="A live event poster maker for sports matches. Enter team names, logos and final scores, upload player photos, and instantly render a final result poster or a Man of the Match and individual award winner poster. Pick a template and size, then download PNGs or show them full screen on a projector. Similar to a matchday graphics generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: matchday control room — fast, confident, made for an operator at the pitch side.
+IDEA: a broadcast graphics desk; the poster is the screen, the form is the vision mixer.
+PICTURE: the live poster canvas, big and always visible, updating on every keystroke.
+COLOUR and TYPE: stadium night navy, floodlight gold accent; Bebas Neue titles, Inter controls.
+LAYOUT: controls column left, sticky poster preview right; stacks to preview-then-controls on phones.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f4f7,#0b0f1a);--panel:light-dark(#ffffff,#131a2b);--ink:light-dark(#0d1220,#eef1f8);
+--muted:light-dark(#5a6478,#9aa5bd);--line:light-dark(#dde1ea,#243049);--acc:#f5b81c;--acc-ink:#1a1300;--field:light-dark(#f7f8fb,#0e1424)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(3vw,16px);background:#0b0f1a;color:#fff;border-bottom:3px solid var(--acc)}
+header.top h1{font:400 34px/1 'Bebas Neue',sans-serif;margin:0;letter-spacing:.5px}
+header.top p{margin:0;color:#aab4c8;font-size:14px}
+.live{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:#ff5b5b}
+.live i{width:10px;height:10px;border-radius:50%;background:#ff3b3b;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.live i{animation:none}}
+main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;padding:20px max(3vw,16px);max-width:1500px;margin:auto}
+.ctrl{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font:400 24px/1 'Bebas Neue',sans-serif;margin:0 0 12px;letter-spacing:.4px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{flex:none}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button.on,.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:4px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.drop{display:flex;align-items:center;gap:10px;border:2px dashed var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;min-height:56px;font-size:14px;color:var(--muted)}
+.drop.over{border-color:var(--acc)}
+.drop img{width:40px;height:40px;object-fit:cover;border-radius:8px;background:#0002}
+.drop input{display:none}
+.pane{display:none}.pane.on{display:block}
+.prev{position:sticky;top:12px;align-self:start;display:flex;flex-direction:column;gap:12px}
+.stage{background:repeating-conic-gradient(#0000 0 25%,#8881 0 50%) 0 0/24px 24px;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;justify-content:center}
+#cv{max-width:100%;max-height:72vh;width:auto;height:auto;border-radius:6px;box-shadow:0 10px 40px #0006;touch-action:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
+.pl{position:relative;border:2px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--field);text-align:center;font-size:12px;padding:0 0 6px}
+.pl.sel{border-color:var(--acc)}
+.pl img,.pl .ph{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#8883}
+.pl b{display:block;padding:4px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .x{position:absolute;top:4px;right:4px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:14px}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.gal figure{flex:none;margin:0;scroll-snap-align:start;width:120px;font-size:12px;color:var(--muted)}
+.gal img{width:120px;border-radius:6px;cursor:pointer;display:block;border:1px solid var(--line)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.empty{font-size:14px;color:var(--muted)}
+#show{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:9;cursor:pointer}
+#show.on{display:flex}#show img{max-width:100vw;max-height:100vh}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+#toast.on{opacity:1}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.prev{position:static;order:-1}#cv{max-height:60vh}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Live Poster Creator</h1><p>Result, Man of the Match and award posters, created live at the venue</p></div>
+  <span class="live"><i></i>LIVE PREVIEW</span>
+</header>
+
+<main>
+<section class="ctrl">
+  <div class="card">
+    <h2>Poster</h2>
+    <div class="tabs" id="typeTabs">
+      <button data-type="result" class="on">Final result</button>
+      <button data-type="award">Man of the Match / Award</button>
+    </div>
+    <div class="row">
+      <div><label for="size">Size</label>
+        <select id="size">
+          <option value="1080x1350">Portrait 1080×1350</option>
+          <option value="1080x1080">Square 1080×1080</option>
+          <option value="1080x1920">Story 1080×1920</option>
+          <option value="1920x1080">Screen 1920×1080</option>
+        </select></div>
+      <div><label for="tpl">Template</label>
+        <select id="tpl">
+          <option value="stadium">Stadium lights</option>
+          <option value="diagonal">Diagonal split</option>
+          <option value="clean">Clean light</option>
+        </select></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="paneTabs">
+      <button data-pane="event" class="on">Event</button>
+      <button data-pane="match">Teams &amp; score</button>
+      <button data-pane="award">Award</button>
+      <button data-pane="roster">Players</button>
+    </div>
+
+    <div class="pane on" id="p-event">
+      <label for="evName">Event name</label><input type="text" id="evName" data-k="evName">
+      <label for="evStage">Stage / match title</label><input type="text" id="evStage" data-k="evStage" list="stageList">
+      <datalist id="stageList">
+        <option value="MATCH 1"><option value="MATCH 2"><option value="MATCH 3"><option value="MATCH 4">
+        <option value="SEMI-FINAL 1"><option value="SEMI-FINAL 2"><option value="THIRD-PLACE PLAYOFF"><option value="FINAL">
+      </datalist>
+      <datalist id="teamList">
+        <option value="HO Run Machines"><option value="Salmiya Spartans"><option value="HO Yorker Kings"><option value="City Chargers">
+        <option value="Fahaheel Falcons"><option value="Jahra Jaguars"><option value="Mahboula Mavericks"><option value="Farwaniya Fighters">
+      </datalist>
+      <div class="row">
+        <div><label for="evDate">Date</label><input type="text" id="evDate" data-k="evDate"></div>
+        <div><label for="evVenue">Venue</label><input type="text" id="evVenue" data-k="evVenue"></div>
+      </div>
+      <label for="evSponsor">Footer / sponsor line</label><input type="text" id="evSponsor" data-k="evSponsor">
+      <label>Event logo</label>
+      <label class="drop" data-img="evLogo"><img alt=""><span>Tap or drop logo (PNG)</span><input type="file" accept="image/*"></label>
+      <div class="row3">
+        <div><label for="cPrimary">Main</label><input type="color" id="cPrimary" data-k="cPrimary"></div>
+        <div><label for="cSecond">Second</label><input type="color" id="cSecond" data-k="cSecond"></div>
+        <div><label for="cAccent">Accent</label><input type="color" id="cAccent" data-k="cAccent"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="p-match">
+      <label>All team logos (once per event)</label>
+      <label class="drop" id="logoLibDrop"><img alt="" style="display:none"><span id="logoLibInfo">Drop all team logos. Name files after the team (e.g. Jahra Jaguars.png) and they match automatically.</span><input type="file" accept="image/*" multiple></label>
+      <div class="row">
+        <div><label for="aName">Team A</label><input type="text" id="aName" data-k="aName" list="teamList"></div>
+        <div><label for="bName">Team B</label><input type="text" id="bName" data-k="bName" list="teamList"></div>
+        <div><label for="aScore">Score A</label><input type="text" id="aScore" data-k="aScore"></div>
+        <div><label for="bScore">Score B</label><input type="text" id="bScore" data-k="bScore"></div>
+        <div><label for="aDetail">Detail A</label><input type="text" id="aDetail" data-k="aDetail"></div>
+        <div><label for="bDetail">Detail B</label><input type="text" id="bDetail" data-k="bDetail"></div>
+        <div><label class="drop" data-img="aLogo"><img alt=""><span>Logo A</span><input type="file" accept="image/*"></label></div>
+        <div><label class="drop" data-img="bLogo"><img alt=""><span>Logo B</span><input type="file" accept="image/*"></label></div>
+      </div>
+      <label for="result">Result line</label><input type="text" id="result" data-k="result">
+      <div class="bar" style="margin-top:8px">
+        <button type="button" id="autoResult">Auto-write result</button>
+        <button type="button" id="swap">Swap teams</button>
+      </div>
+      <label for="potm">Player of the match line on result poster (optional)</label><input type="text" id="potm" data-k="potm">
+    </div>
+
+    <div class="pane" id="p-award">
+      <label for="awTitle">Award</label>
+      <select id="awPreset">
+        <option>MAN OF THE MATCH</option><option>PLAYER OF THE TOURNAMENT</option><option>BEST BATSMAN</option>
+        <option>BEST BOWLER</option><option>BEST FIELDER</option><option>TOP SCORER</option>
+        <option>BEST GOALKEEPER</option><option>EMERGING PLAYER</option><option>FAIR PLAY AWARD</option><option value="">Custom…</option>
+      </select>
+      <input type="text" id="awTitle" data-k="awTitle" style="margin-top:8px" aria-label="Award title">
+      <label for="plName">Player name</label><input type="text" id="plName" data-k="plName">
+      <label for="plTeam">Team</label><input type="text" id="plTeam" data-k="plTeam" list="teamList">
+      <label for="plStats">Stats (one per line, shown as chips)</label><textarea id="plStats" data-k="plStats"></textarea>
+      <label>Player photo (cut-out PNG looks best)</label>
+      <label class="drop" data-img="plPhoto"><img alt=""><span>Tap or drop photo</span><input type="file" accept="image/*"></label>
+      <label for="zoom">Photo zoom</label><input type="range" id="zoom" data-k="zoom" min="0.5" max="3" step="0.01">
+      <div class="row">
+        <div><label for="offX">Left / right</label><input type="range" id="offX" data-k="offX" min="-1" max="1" step="0.01"></div>
+        <div><label for="offY">Up / down</label><input type="range" id="offY" data-k="offY" min="-1" max="1" step="0.01"></div>
+      </div>
+      <p class="hint">Tip: drag the photo directly on the preview to reposition it.</p>
+    </div>
+
+    <div class="pane" id="p-roster">
+      <p class="hint" style="margin-top:0">Upload many player photos at once. File names become player names (e.g. <b>Arjun Nair.png</b>). Tap a player to use them on the award poster.</p>
+      <label class="drop" id="rosterDrop"><img alt="" style="display:none"><span>Add player photos (multiple)</span><input type="file" accept="image/*" multiple></label>
+      <div class="roster" id="roster"></div>
+    </div>
+  </div>
+</section>
+
+<section class="prev">
+  <div class="stage"><canvas id="cv" width="1080" height="1350" aria-label="Poster preview"></canvas></div>
+  <div class="bar">
+    <button class="primary" id="dl">Download PNG</button>
+    <button id="snap">Save to session gallery</button>
+    <button id="present">Show full screen</button>
+    <button id="reset">Reset sample</button>
+  </div>
+  <div class="card">
+    <h2>Session gallery</h2>
+    <div class="gal" id="gal"><span class="empty">Posters you save during the event appear here. Tap one to show it full screen.</span></div>
+  </div>
+</section>
+</main>
+
+<div id="show" title="Click or press Esc to close"><img alt="Poster full screen"></div>
+<div id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const KEY='livePosterCreator.v1';
+const today=new Date().toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const SAMPLE={type:'result',size:'1080x1350',tpl:'stadium',
+ evName:'APL 2026',evStage:'FINAL',evDate:'12 December 2026',evVenue:'Boulevard Cricket Ground, Salmiya',evSponsor:'Season 3 · Road to Final',
+ cPrimary:'#0a1a4a',cSecond:'#1d3fa8',cAccent:'#f4c542',
+ aName:'HO Run Machines',bName:'Salmiya Spartans',aScore:'86/4',bScore:'72/8',aDetail:'6 overs',bDetail:'6 overs',
+ result:'HO Run Machines won by 14 runs',potm:'Player of the Match: Arjun Nair',
+ awTitle:'MAN OF THE MATCH',plName:'Arjun Nair',plTeam:'HO Run Machines',plStats:'78 runs (46 balls)\n6 fours · 4 sixes\n1 catch',
+ zoom:1,offX:0,offY:0};
+let S={...SAMPLE};
+const imgs={evLogo:null,aLogo:null,bLogo:null,plPhoto:null};
+let roster=[],selPlayer=-1,gallery=[],pending=false,photoBox=null;
+
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved};}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+
+/* ---------- bind form ---------- */
+$$('[data-k]').forEach(el=>{
+  el.value=S[el.dataset.k];
+  el.addEventListener('input',()=>{S[el.dataset.k]=el.type==='range'?parseFloat(el.value):el.value;queue();});
+});
+$('#size').value=S.size;$('#tpl').value=S.tpl;
+$('#size').onchange=e=>{S.size=e.target.value;queue();};
+$('#tpl').onchange=e=>{S.tpl=e.target.value;queue();};
+const setType=t=>{S.type=t;$$('#typeTabs button').forEach(b=>b.classList.toggle('on',b.dataset.type===t));queue();};
+$$('#typeTabs button').forEach(b=>b.onclick=()=>{setType(b.dataset.type);showPane(b.dataset.type==='award'?'award':'match');});
+setType(S.type);
+const showPane=p=>{$$('#paneTabs button').forEach(b=>b.classList.toggle('on',b.dataset.pane===p));$$('.pane').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));};
+$$('#paneTabs button').forEach(b=>b.onclick=()=>showPane(b.dataset.pane));
+const preset=$('#awPreset');
+preset.value=[...preset.options].some(o=>o.value===S.awTitle)?S.awTitle:'';
+preset.onchange=()=>{if(preset.value){S.awTitle=preset.value;$('#awTitle').value=preset.value;}else $('#awTitle').focus();queue();};
+const setField=(k,v)=>{S[k]=v;const el=$(`[data-k="${k}"]`);if(el)el.value=v;};
+
+$('#autoResult').onclick=()=>{
+  const n=s=>parseFloat(String(s).split(/[\/\-]/)[0]);const a=n(S.aScore),b=n(S.bScore);
+  if(isNaN(a)||isNaN(b)){toast('Enter numeric scores first');return;}
+  setField('result',a===b?'Match tied':`${a>b?S.aName:S.bName} won by ${Math.abs(a-b)}`);queue();
+};
+$('#swap').onclick=()=>{
+  for(const[k1,k2]of[['aName','bName'],['aScore','bScore'],['aDetail','bDetail']]){const t=S[k1];setField(k1,S[k2]);setField(k2,t);}
+  [imgs.aLogo,imgs.bLogo]=[imgs.bLogo,imgs.aLogo];refreshThumbs();queue();
+};
+
+/* ---------- image inputs ---------- */
+const readImg=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=r.result;};r.onerror=rej;r.readAsDataURL(file);});
+const refreshThumbs=()=>$$('.drop[data-img]').forEach(d=>{const i=imgs[d.dataset.img];const t=d.querySelector('img');t.src=i?i.src:'';t.style.visibility=i?'visible':'hidden';});
+const wireDrop=(el,onFiles)=>{
+  const inp=el.querySelector('input');
+  inp.onchange=()=>{onFiles([...inp.files]);inp.value='';};
+  el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('over');});
+  el.addEventListener('dragleave',()=>el.classList.remove('over'));
+  el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('over');onFiles([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')));});
+};
+$$('.drop[data-img]').forEach(d=>wireDrop(d,async fs=>{if(!fs[0])return;imgs[d.dataset.img]=await readImg(fs[0]);
+  if(d.dataset.img==='plPhoto'){setField('zoom',1);setField('offX',0);setField('offY',0);}refreshThumbs();queue();}));
+refreshThumbs();
+
+/* ---------- team logo library ---------- */
+const logoLib=new Map();
+const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const findLogo=name=>{const n=norm(name);if(!n)return null;if(logoLib.has(n))return logoLib.get(n);
+  for(const[k,v]of logoLib){if(k.includes(n)||n.includes(k))return v;}return null;};
+const applyLib=()=>{let hit=false;for(const[side,key]of[['aLogo','aName'],['bLogo','bName']]){const l=findLogo(S[key]);if(l){imgs[side]=l;hit=true;}}
+  if(hit){refreshThumbs();queue();}};
+wireDrop($('#logoLibDrop'),async fs=>{for(const f of fs)logoLib.set(norm(nameFromFile(f)),await readImg(f));
+  $('#logoLibInfo').textContent=`${logoLib.size} team logo(s) loaded. Pick a team name and its logo appears.`;applyLib();});
+['#aName','#bName'].forEach(id=>$(id).addEventListener('input',applyLib));
+
+/* ---------- roster ---------- */
+const nameFromFile=f=>f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
+wireDrop($('#rosterDrop'),async fs=>{for(const f of fs){roster.push({name:nameFromFile(f),img:await readImg(f)});}renderRoster();toast(`${fs.length} player photo(s) added`);});
+const renderRoster=()=>{
+  const r=$('#roster');r.textContent='';
+  if(!roster.length){r.innerHTML='<span class="empty">No players yet.</span>';return;}
+  roster.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='pl'+(i===selPlayer?' sel':'');d.tabIndex=0;d.setAttribute('role','button');
+    const im=document.createElement('img');im.src=p.img.src;im.alt='';
+    const b=document.createElement('b');b.textContent=p.name;
+    const x=document.createElement('button');x.className='x';x.textContent='×';x.setAttribute('aria-label','Remove '+p.name);
+    x.onclick=e=>{e.stopPropagation();roster.splice(i,1);if(selPlayer===i)selPlayer=-1;else if(selPlayer>i)selPlayer--;renderRoster();};
+    const pick=()=>{selPlayer=i;imgs.plPhoto=p.img;setField('plName',p.name);setField('zoom',1);setField('offX',0);setField('offY',0);
+      refreshThumbs();renderRoster();setType('award');toast(p.name+' selected for award poster');};
+    d.onclick=pick;d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}};
+    d.append(im,b,x);r.append(d);
+  });
+};
+renderRoster();
+
+/* ---------- drawing helpers ---------- */
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
+const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))/255;};
+const font=(w,s,f)=>`${w} ${s}px ${f}`;
+function fit(text,maxW,size,w,f,min=12){ctx.font=font(w,size,f);while(size>min&&ctx.measureText(text).width>maxW){size-=2;ctx.font=font(w,size,f);}return size;}
+function text(t,x,y,size,{w='400',f="'Bebas Neue'",c='#fff',align='center',maxW=1e4,base='alphabetic',spacing=0,shadow=0}={}){
+  if(!t)return 0;const s=fit(t,maxW,size,w,f);ctx.textAlign=align;ctx.textBaseline=base;ctx.fillStyle=c;
+  if('letterSpacing'in ctx)ctx.letterSpacing=spacing+'px';
+  if(shadow){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=shadow;ctx.shadowOffsetY=shadow/3;}
+  ctx.fillText(t,x,y);ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;if('letterSpacing'in ctx)ctx.letterSpacing='0px';return s;}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function cover(img,x,y,w,h,zoom=1,ox=0,oy=0,contain=false){
+  const sc=(contain?Math.min(w/img.width,h/img.height):Math.max(w/img.width,h/img.height))*zoom;
+  const iw=img.width*sc,ih=img.height*sc;
+  ctx.drawImage(img,x+(w-iw)/2+ox*w/2,y+(h-ih)/2+oy*h/2,iw,ih);}
+function initials(n){return(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase();}
+function badge(img,name,cx,cy,r,P){
+  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fillStyle=P.light?'#fff':'rgba(255,255,255,.08)';ctx.fill();
+  ctx.lineWidth=r*.06;ctx.strokeStyle=P.acc;ctx.stroke();ctx.clip();
+  if(img){cover(img,cx-r*.8,cy-r*.8,r*1.6,r*1.6,1,0,0,true);}
+  else text(initials(name),cx,cy+r*.02,r*.8,{c:P.ink,base:'middle'});
+  ctx.restore();}
+
+/* ---------- backgrounds ---------- */
+function background(W,H,P){
+  const t=S.tpl;
+  if(t==='clean'){
+    const u=Math.min(W,H),band=headerY(W,H,u)+u*.04;
+    ctx.fillStyle='#f6f7fb';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=P.pri;ctx.fillRect(0,0,W,band);
+    ctx.fillStyle=P.acc;ctx.fillRect(0,band,W,u*.012);
+    ctx.fillStyle=P.pri;ctx.fillRect(0,H-H*.025-u*.035,W,H*.025+u*.035);
+    ctx.globalAlpha=.06;ctx.fillStyle=P.sec;
+    for(let i=0;i<14;i++){ctx.beginPath();ctx.arc(W*(i%5)/4,H*.25+H*.06*i,W*.18,0,7);ctx.fill();}
+    ctx.globalAlpha=1;return;}
+  if(t==='diagonal'){
+    ctx.fillStyle=P.pri;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=P.sec;ctx.beginPath();ctx.moveTo(W*.55,0);ctx.lineTo(W,0);ctx.lineTo(W,H);ctx.lineTo(W*.15,H);ctx.closePath();ctx.fill();
+    ctx.fillStyle=P.acc;ctx.beginPath();ctx.moveTo(W*.5,0);ctx.lineTo(W*.55,0);ctx.lineTo(W*.15,H);ctx.lineTo(W*.1,H);ctx.closePath();ctx.fill();
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(0,0,0,.15)');g.addColorStop(.55,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha=.08;ctx.strokeStyle='#fff';ctx.lineWidth=2;
+    for(let x=-H;x<W;x+=28){ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x+H*.45,0);ctx.stroke();}
+    ctx.globalAlpha=1;return;}
+  // stadium
+  const g=ctx.createRadialGradient(W/2,H*.38,W*.05,W/2,H*.45,Math.max(W,H)*.85);
+  g.addColorStop(0,P.sec);g.addColorStop(.55,P.pri);g.addColorStop(1,'#03050b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
+  for(const[sx,dir]of[[W*.08,1],[W*.92,-1]]){
+    const lg=ctx.createLinearGradient(sx,0,W/2,H*.7);lg.addColorStop(0,'rgba(255,255,255,.22)');lg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(sx,-10);ctx.lineTo(W/2+dir*W*.05,H*.8);ctx.lineTo(W/2+dir*W*.38,H*.8);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.9)';for(let k=0;k<4;k++){ctx.beginPath();ctx.arc(sx+dir*k*14-dir*20,18,5,0,7);ctx.fill();}}
+  ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha=.10;ctx.fillStyle='#fff';
+  for(let i=0;i<90;i++){const x=(i*97%100)/100*W,y=(i*53%100)/100*H;ctx.beginPath();ctx.arc(x,y,(i%3)+1,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  const f=ctx.createLinearGradient(0,H*.7,0,H);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,.65)');ctx.fillStyle=f;ctx.fillRect(0,H*.7,W,H*.3);
+}
+
+function headerY(W,H,u){const top=u*.035;return imgs.evLogo&&H/W>=1.15?top+u*.09+u*.05:top+u*.065;}
+function header(W,H,P,u){
+  const compact=H/W<1.15,top=u*.035;
+  let y=top+u*.065,maxW=W*.88;
+  if(imgs.evLogo){
+    if(compact){const lh=u*.1,lw=Math.min(lh*imgs.evLogo.width/imgs.evLogo.height,W*.2);ctx.drawImage(imgs.evLogo,u*.04,top,lw,lh);maxW=W-2*(u*.06+lw);}
+    else{const lh=u*.09,lw=Math.min(lh*imgs.evLogo.width/imgs.evLogo.height,W*.5);ctx.drawImage(imgs.evLogo,W/2-lw/2,top,lw,lh);y=top+lh+u*.05;}
+  }
+  text(S.evName.toUpperCase(),W/2,y,u*.055,{maxW,spacing:3,f:"Oswald",w:'700'});
+  return y;}
+function footer(W,H,P,u){
+  const parts=[S.evVenue,S.evDate].filter(Boolean).join('  •  ');
+  const fy=H-H*.025;
+  text(S.evSponsor,W/2,fy,u*.026,{f:'Inter',w:'600',c:P.light?'#fff':'rgba(255,255,255,.75)',maxW:W*.9});
+  text(parts.toUpperCase(),W/2,fy-u*.045,u*.03,{f:'Oswald',w:'500',c:P.light?P.pri:'#fff',maxW:W*.9,spacing:2});
+}
+
+/* ---------- result poster ---------- */
+function drawResult(W,H,P,u){
+  const wide=W>H,compact=H/W<1.15;
+  const L=compact?{t:.24,cy:.38,r:.09,n:.065,sc:.155,d:.2,ns:.05,ss:.1,bh:.085}:{t:.255,cy:.42,r:.13,n:.07,sc:.18,d:.23,ns:.06,ss:.12,bh:.1};
+  const hdr=header(W,H,P,u);
+  const stageY=Math.max(hdr+u*(compact?.065:.085),H*L.t-u*.11),titleY=stageY+u*(compact?.1:.13);
+  text(S.evStage||'FINAL',W/2,stageY,u*.05,{f:'Oswald',w:'500',c:P.light?P.sec:P.acc,maxW:W*.8,spacing:6});
+  text('FINAL RESULT',W/2,titleY,u*(compact?.12:.14),{c:P.light?P.pri:'#fff',maxW:W*.92,shadow:P.light?0:20});
+  const r=u*L.r,cy=Math.max(H*L.cy,titleY+u*(compact?.04:.05)+r),gap=wide?W*.26:W*.25;
+  const teams=[[imgs.aLogo,S.aName,S.aScore,S.aDetail,W/2-gap],[imgs.bLogo,S.bName,S.bScore,S.bDetail,W/2+gap]];
+  for(const[img,name,score,det,x]of teams){
+    badge(img,name,x,cy,r,P);
+    text(name.toUpperCase(),x,cy+r+u*L.n,u*L.ns,{f:'Oswald',w:'700',c:P.light?P.pri:'#fff',maxW:gap*1.6});
+    text(score,x,cy+r+u*L.sc,u*L.ss,{c:P.acc,maxW:gap*1.6,shadow:P.light?0:12});
+    text(det,x,cy+r+u*L.d,u*.032,{f:'Inter',w:'600',c:P.light?P.mut:'rgba(255,255,255,.75)',maxW:gap*1.6});
+  }
+  ctx.beginPath();ctx.arc(W/2,cy,u*.06,0,7);ctx.fillStyle=P.acc;ctx.fill();
+  text('VS',W/2,cy+u*.003,u*.06,{c:P.accInk,base:'middle'});
+  const bh=u*L.bh,by=Math.max(cy+r+u*L.d+u*.05+bh/2,H*.7),bw=Math.min(W*.86,u*1.0);
+  rr(W/2-bw/2,by-bh/2,bw,bh,bh/2);ctx.fillStyle=P.acc;ctx.fill();
+  text((S.result||'').toUpperCase(),W/2,by+u*.003,u*.06,{c:P.accInk,base:'middle',maxW:bw*.9});
+  if(S.potm)text(S.potm,W/2,by+bh/2+u*(compact?.05:.06),u*.036,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',maxW:W*.86});
+  footer(W,H,P,u);
+}
+
+/* ---------- award poster ---------- */
+function silhouette(x,y,w,h,P){
+  ctx.fillStyle=P.light?'rgba(0,0,0,.12)':'rgba(255,255,255,.12)';
+  ctx.beginPath();ctx.arc(x+w/2,y+h*.38,Math.min(w,h)*.17,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x+w/2,y+h*.95,w*.36,h*.36,0,Math.PI,0);ctx.fill();
+  text('UPLOAD PLAYER PHOTO',x+w/2,y+h*.62,Math.min(w,h)*.05,{f:'Oswald',w:'500',c:P.light?P.mut:'rgba(255,255,255,.6)'});
+}
+function drawAward(W,H,P,u){
+  const wide=H/W<1.15;
+  const hdr=header(W,H,P,u);
+  let bx,by,bw,bh,tx,ty,tw;
+  if(wide){bx=W*.06;by=Math.max(H*.16,hdr+u*.05);bw=W*.42;bh=H*.84-by;tx=W*.74;tw=W*.44;ty=H*.3;}
+  else{tx=W/2;tw=W*.88;ty=Math.max(H*.215,hdr+u*.15);bx=W*.08;bw=W*.84;by=ty+u*.04;bh=H*.70-by;}
+  const chipMaxY=wide?H*.9:H-u*.115;
+  // title
+  text(S.awTitle||'AWARD',tx,ty,u*(wide?.13:.13),{c:P.acc,maxW:tw,shadow:P.light?0:18});
+  // photo
+  photoBox={x:bx,y:by,w:bw,h:bh};
+  ctx.save();rr(bx,by,bw,bh,u*.03);ctx.clip();
+  const pg=ctx.createLinearGradient(0,by,0,by+bh);pg.addColorStop(0,hexA(P.sec,.55));pg.addColorStop(1,hexA(P.pri,.2));
+  ctx.fillStyle=pg;ctx.fillRect(bx,by,bw,bh);
+  ctx.globalAlpha=.18;ctx.fillStyle=P.acc;ctx.font=font('400',bh*.55,"'Bebas Neue'");ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(initials(S.plName),bx+bw/2,by+bh*.45);ctx.globalAlpha=1;
+  if(imgs.plPhoto)cover(imgs.plPhoto,bx,by,bw,bh,S.zoom,S.offX,S.offY);else silhouette(bx,by,bw,bh,P);
+  const fg=ctx.createLinearGradient(0,by+bh*.65,0,by+bh);fg.addColorStop(0,'rgba(0,0,0,0)');fg.addColorStop(1,P.light?hexA(P.pri,.6):'rgba(0,0,0,.7)');
+  ctx.fillStyle=fg;ctx.fillRect(bx,by+bh*.65,bw,bh*.35);
+  ctx.restore();
+  ctx.lineWidth=u*.008;ctx.strokeStyle=P.acc;rr(bx,by,bw,bh,u*.03);ctx.stroke();
+  const tl=findLogo(S.plTeam);
+  if(tl){const lr=u*.075;badge(tl,S.plTeam,bx+bw-lr-u*.025,by+lr+u*.025,lr,P);}
+  // name plate
+  const nx=wide?tx:W/2,ny=wide?H*.45:by+bh,nh=u*.11,nw=wide?tw:Math.min(W*.8,u*.9);
+  rr(nx-nw/2,ny-nh/2,nw,nh,u*.02);ctx.fillStyle=P.acc;ctx.fill();
+  text((S.plName||'PLAYER NAME').toUpperCase(),nx,ny+u*.005,u*.085,{c:P.accInk,base:'middle',maxW:nw*.9});
+  // team
+  const teamY=ny+nh/2+u*.07;
+  text((S.plTeam||'').toUpperCase(),nx,teamY,u*.045,{f:'Oswald',w:'700',c:P.light?P.pri:'#fff',maxW:nw,spacing:3});
+  // stats chips
+  const stats=(S.plStats||'').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,4);
+  if(stats.length){
+    const fs=u*.034,ph=u*.07,padX=u*.03,gap=u*.018;
+    ctx.font=font('800',fs,'Inter');
+    let rows=[[]],rowW=[0],maxW=wide?tw:W*.9;
+    for(const s of stats){const w=Math.min(ctx.measureText(s).width+padX*2,maxW);const r=rows.length-1;
+      if(rowW[r]+w+(rows[r].length?gap:0)>maxW&&rows[r].length){rows.push([]);rowW.push(0);}
+      const k=rows.length-1;rowW[k]+=w+(rows[k].length?gap:0);rows[k].push([s,w]);}
+    let cy2=teamY+u*.05;
+    rows.forEach((row,ri)=>{if(cy2+ph>chipMaxY)return;let x=nx-rowW[ri]/2;
+      for(const[s,w]of row){rr(x,cy2,w,ph,ph/2);ctx.fillStyle=P.light?'#fff':'rgba(255,255,255,.1)';ctx.fill();
+        ctx.lineWidth=2;ctx.strokeStyle=hexA(P.acc,.8);ctx.stroke();
+        text(s,x+w/2,cy2+ph/2+1,fs,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',base:'middle',maxW:w-padX});x+=w+gap;}
+      cy2+=ph+gap;});
+  }
+  footer(W,H,P,u);
+}
+
+/* ---------- render loop ---------- */
+function queue(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();persist();});}
+function render(){
+  const[W,H]=S.size.split('x').map(Number);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const u=Math.min(W,H);
+  const P={pri:S.cPrimary,sec:S.cSecond,acc:S.cAccent,accInk:lum(S.cAccent)>.55?'#141414':'#ffffff',light:S.tpl==='clean',mut:'#5a6478',ink:S.tpl==='clean'?S.cPrimary:'#fff'};
+  ctx.clearRect(0,0,W,H);
+  background(W,H,P);
+  photoBox=null;
+  if(S.type==='award')drawAward(W,H,P,u);else drawResult(W,H,P,u);
+  if($('#show').classList.contains('on'))$('#show img').src=cv.toDataURL('image/png');
+}
+
+/* ---------- drag photo on canvas ---------- */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  if(S.type!=='award'||!photoBox||!imgs.plPhoto)return;
+  const r=cv.getBoundingClientRect(),k=cv.width/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  if(x<photoBox.x||x>photoBox.x+photoBox.w||y<photoBox.y||y>photoBox.y+photoBox.h)return;
+  drag={x:e.clientX,y:e.clientY,ox:S.offX,oy:S.offY,k};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';});
+cv.addEventListener('pointermove',e=>{if(!drag)return;
+  const clamp=v=>Math.max(-1,Math.min(1,v));
+  setField('offX',clamp(drag.ox+(e.clientX-drag.x)*drag.k/(photoBox.w/2)));
+  setField('offY',clamp(drag.oy+(e.clientY-drag.y)*drag.k/(photoBox.h/2)));queue();});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='';});
+cv.addEventListener('wheel',e=>{if(S.type!=='award'||!imgs.plPhoto)return;e.preventDefault();
+  setField('zoom',Math.max(.5,Math.min(3,S.zoom*(e.deltaY<0?1.05:.95))));queue();},{passive:false});
+
+/* ---------- export ---------- */
+const fileName=()=>{const base=S.type==='award'?`${S.awTitle}-${S.plName}`:`result-${S.aName}-vs-${S.bName}`;
+  return base.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+`-${S.size}.png`;};
+let dlCap=null;
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dlCap=d;}).catch(()=>{});}
+async function savePNG(url,name){
+  const blob=await (await fetch(url)).blob();
+  if(dlCap){try{await dlCap.save({filename:name,data:blob});toast('Saved '+name);return;}catch(e){toast('Download was not completed');return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Downloaded '+name);
+}
+$('#dl').onclick=()=>{render();savePNG(cv.toDataURL('image/png'),fileName());};
+$('#snap').onclick=()=>{render();gallery.unshift({url:cv.toDataURL('image/png'),name:fileName(),
+  label:S.type==='award'?`${S.awTitle} · ${S.plName}`:`Result · ${S.aName} v ${S.bName}`});renderGallery();toast('Saved to gallery');};
+function renderGallery(){
+  const g=$('#gal');g.textContent='';
+  if(!gallery.length){g.innerHTML='<span class="empty">Posters you save during the event appear here.</span>';return;}
+  gallery.forEach(it=>{const f=document.createElement('figure');const im=document.createElement('img');im.src=it.url;im.alt=it.label;
+    im.onclick=()=>present(it.url);const c=document.createElement('figcaption');c.textContent=it.label;
+    const b=document.createElement('button');b.textContent='Download';b.style.cssText='min-height:36px;font-size:13px;padding:0 10px;margin-top:4px;width:100%';
+    b.onclick=()=>savePNG(it.url,it.name);f.append(im,c,b);g.append(f);});
+}
+renderGallery();
+
+/* ---------- presenter ---------- */
+const show=$('#show');
+function present(url){show.querySelector('img').src=url||cv.toDataURL('image/png');show.classList.add('on');
+  if(show.requestFullscreen)show.requestFullscreen().catch(()=>{});}
+function closeShow(){show.classList.remove('on');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
+$('#present').onclick=()=>present();
+show.onclick=closeShow;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&show.classList.contains('on'))closeShow();});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)show.classList.remove('on');});
+
+$('#reset').onclick=()=>{S={...SAMPLE};$$('[data-k]').forEach(el=>el.value=S[el.dataset.k]);$('#size').value=S.size;$('#tpl').value=S.tpl;
+  for(const k in imgs)imgs[k]=null;refreshThumbs();setType('result');toast('Sample restored');};
+
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200);}
+
+render();
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>Promise.all(["400 40px 'Bebas Neue'","700 40px Oswald","500 40px Oswald","800 40px Inter","600 40px Inter"].map(f=>document.fonts.load(f).catch(()=>{})))).then(render);
+}
+</script>
+</body>
+</html>
