@@ -101,7 +101,31 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
 #show.on{display:flex}#show img{max-width:100vw;max-height:100vh}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
 #toast.on{opacity:1}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.prev{position:static;order:-1}#cv{max-height:60vh}}
+#mnav{display:none}
+/* phones and small tablets: matches first, then the poster, with a quick-action bar at the bottom */
+@media(max-width:900px){
+  header.top{padding:8px 12px;gap:10px;flex-wrap:nowrap}
+  header.top h1{font-size:24px}header.top p{display:none}
+  .brand{width:44px;height:44px}.live{font-size:11px}
+  main{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 10px calc(84px + env(safe-area-inset-bottom))}
+  .ctrl,.prev{display:contents}
+  #editCard{order:1}.stage{order:2}.prev>.bar{order:3}#posterCard{order:4}#galCard{order:5}
+  .card{padding:12px;border-radius:12px}
+  .stage{padding:8px;border-radius:12px;scroll-margin-top:8px}#editCard{scroll-margin-top:8px}
+  #cv{max-height:calc(100svh - 110px)}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  #typeTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs button{padding:4px 6px;font-size:14px;line-height:1.2;white-space:normal}
+  .prev>.bar button{flex:1 1 40%}
+  #mnav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:8;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b0f1a;border-top:2px solid var(--acc)}
+  #mnav button{min-height:46px;padding:0 4px;font-size:14px;background:#1b2438;color:#fff;border-color:#2c3a58}
+  #mnav button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .gal figure,.gal img{width:100px}
+}
+@media(max-width:560px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.srow>.tm{grid-column:1/-1}.srow{margin-bottom:4px}
+  #posterCard .row{grid-template-columns:minmax(0,1fr)}.row3{gap:6px}.tpick{gap:4px}.tpick button{font-size:10px;padding:4px 2px}}
 </style>
 </head>
 <body>
@@ -113,7 +137,7 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
 
 <main>
 <section class="ctrl">
-  <div class="card">
+  <div class="card" id="posterCard">
     <h2>Poster</h2>
     <div class="tabs" id="typeTabs">
       <button data-type="fixture">Match day</button>
@@ -139,7 +163,7 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="editCard">
     <div class="tabs" id="paneTabs">
       <button data-pane="schedule" class="on">Matches</button>
       <button data-pane="series">Tournament awards</button>
@@ -255,17 +279,19 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
   <div class="stage"><canvas id="cv" width="1080" height="1350" aria-label="Poster preview"></canvas></div>
   <div class="bar">
     <button class="primary" id="dl">Download PNG</button>
+    <button class="share" id="share" hidden>Share</button>
     <button id="snap">Save to session gallery</button>
     <button id="present">Show full screen</button>
     <button id="reset">Reset sample</button>
   </div>
-  <div class="card">
+  <div class="card" id="galCard">
     <h2>Session gallery</h2>
     <div class="gal" id="gal"><span class="empty">Posters you save during the event appear here. Tap one to show it full screen.</span></div>
   </div>
 </section>
 </main>
 
+<nav id="mnav" aria-label="Quick actions"><button type="button" id="goMatches">Matches</button><button type="button" id="goPoster">Poster</button><button type="button" class="primary" id="mDl">Download</button><button type="button" class="share" id="mShare" hidden>Share</button></nav>
 <div id="show" title="Click or press Esc to close"><img alt="Poster full screen"></div>
 <div id="toast"></div>
 
@@ -430,7 +456,7 @@ function showPoster(src,type,quiet){
   }
   const moved=S.src!==src;S.src=src;applyLib();markPickers();refreshThumbs();setType(type);
   if(!quiet||moved){renderSched();renderSeries();}
-  if(!quiet){toast(label+' poster ready');if(innerWidth<=900)cv.scrollIntoView({behavior:'smooth',block:'start'});}
+  if(!quiet){toast(label+' poster ready');if(innerWidth<=900)$('.stage').scrollIntoView({behavior:'smooth',block:'start'});}
 }
 const reshow=()=>{if(S.src)showPoster(S.src,S.type,true);};
 
@@ -960,7 +986,18 @@ async function savePNG(url,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Downloaded '+name);
 }
-$('#dl').onclick=()=>{render();savePNG(cv.toDataURL('image/png'),fileName());};
+$('#dl').onclick=$('#mDl').onclick=()=>{render();savePNG(cv.toDataURL('image/png'),fileName());};
+/* Share: hands the PNG to the phone's share sheet (WhatsApp, Instagram and so on) */
+const canShareFiles=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]}));}catch(e){return false;}})();
+if(canShareFiles)$$('.share').forEach(b=>b.hidden=false);
+async function sharePNG(){
+  render();const name=fileName(),blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const file=new File([blob],name,{type:'image/png'});
+  try{await navigator.share({files:[file],title:name});}
+  catch(e){if(e.name!=='AbortError')savePNG(URL.createObjectURL(blob),name);}}
+$$('.share').forEach(b=>b.onclick=sharePNG);
+$('#goMatches').onclick=()=>{$('[data-pane="schedule"]').click();$('#editCard').scrollIntoView({behavior:'smooth',block:'start'});};
+$('#goPoster').onclick=()=>$('.stage').scrollIntoView({behavior:'smooth',block:'start'});
 $('#snap').onclick=()=>{render();gallery.unshift({url:cv.toDataURL('image/png'),name:fileName(),
   label:S.type==='award'?`${S.awTitle} · ${S.plName}`:S.type==='champion'?`Champions · ${S.aName}`:`${S.type==='fixture'?'Match day':'Result'} · ${S.aName} v ${S.bName}`});renderGallery();toast('Saved to gallery');};
 function renderGallery(){
