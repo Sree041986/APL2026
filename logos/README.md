@@ -2,7 +2,7 @@
 
 Upload the APL logo and the team logos into this folder. When the tool runs on GitHub Pages, it loads them automatically, so there's nothing to upload at the event.
 
-Name each file after its team (PNG, JPG or WebP). Spaces or dashes are both fine:
+Name each file after its team, as a cropped PNG with a transparent background (posters show the crest as-is, with no circle frame):
 
 | Team | File name |
 |------|-----------|
