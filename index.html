@@ -66,6 +66,7 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
 .sync{display:flex;align-items:center;gap:8px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--field);border:1px solid var(--line);margin-bottom:10px}
 .sync span{flex:1}.sync.ok{border-color:#1a9b55}.sync.warn{border-color:#d08a00;background:color-mix(in srgb,#d08a00 14%,var(--field))}
 .sync button{min-height:36px;font-size:13px;padding:0 10px}
+.bo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}.bo button{min-height:36px;font-size:13px;padding:0 10px;margin-left:auto}
 .champ{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:6px 0 10px}.champ span{color:var(--muted)}
 .tm{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;line-height:1.25;padding:6px 8px;min-height:56px;background:var(--panel)}
 .tm img{width:34px;height:44px;object-fit:cover;border-radius:6px;flex:none}
@@ -151,6 +152,7 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
     <div class="sync" id="sync" role="status"><span id="syncMsg">Connecting to shared results…</span><button type="button" id="syncNow">Sync now</button></div>
 
     <div class="pane on" id="p-schedule">
+      <div class="bo" style="margin-bottom:8px"><label for="wkInput" style="margin:0">Wickets per innings</label><input type="text" inputmode="numeric" id="wkInput" placeholder="10" style="width:70px"><span class="hint" style="margin:0">Players per team minus 1. Used for "won by X wickets".</span></div>
       <p class="hint" style="margin:0 0 10px">Tap a match. Enter the scores and Man of the Match, then tap the poster you need. Winners move into the next round on their own.</p>
       <div class="sched" id="sched"></div>
       <details class="backup">
@@ -279,12 +281,12 @@ const SAMPLE={type:'result',size:'1080x1350',tpl:'card',
  aName:'HO Run Machines',bName:'Salmiya Spartans',aScore:'86/4',bScore:'72/8',aDetail:'6 overs',bDetail:'6 overs',
  result:'HO Run Machines won by 14 runs',potm:'Player of the Match: Arjun Nair',
  awTitle:'MAN OF THE MATCH',plName:'Arjun Nair',plTeam:'HO Run Machines',plStats:'78 runs (46 balls)\n6 fours · 4 sixes\n1 catch',
- zoom:1,offX:0,offY:0,cur:0,src:'',open:1,res:{},series:{},seen:{},seenN:0,pend:[]};
-let S={...SAMPLE,res:{},series:{},seen:{},pend:[]};
+ zoom:1,offX:0,offY:0,cur:0,src:'',open:1,res:{},series:{},cfg:{},seen:{},seenN:0,pend:[]};
+let S={...SAMPLE,res:{},series:{},cfg:{},seen:{},pend:[]};
 const imgs={evLogo:null,aLogo:null,bLogo:null,plPhoto:null};
 let roster=[],selPlayer=-1,gallery=[],pending=false,photoBox=null;
 
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved,res:saved.res||{},series:saved.series||{},seen:saved.seen||{},pend:Array.isArray(saved.pend)?saved.pend:[]};}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved,res:saved.res||{},series:saved.series||{},cfg:saved.cfg||{},seen:saved.seen||{},pend:Array.isArray(saved.pend)?saved.pend:[]};}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 
 /* ---------- bind form ---------- */
@@ -306,10 +308,10 @@ preset.onchange=()=>{if(preset.value){S.awTitle=preset.value;$('#awTitle').value
 const setField=(k,v)=>{S[k]=v;const el=$(`[data-k="${k}"]`);if(el)el.value=v;};
 
 $('#autoResult').onclick=()=>{
-  const n=s=>parseFloat(String(s).split(/[\/\-]/)[0]);const a=n(S.aScore),b=n(S.bScore);
-  if(isNaN(a)||isNaN(b)){toast('Enter numeric scores first');return;}
-  setField('result',a===b?'Match tied':`${a>b?S.aName:S.bName} won by ${Math.abs(a-b)}`);
-  queue();
+  const r=S.cur&&S.res[S.cur]||{};
+  const c=cricketResult(S.aScore,S.bScore,S.aName,S.bName,r.bf);
+  if(!c){toast('Enter both scores first, e.g. 86/4');return;}
+  setField('result',c.text);queue();
 };
 $('#swap').onclick=()=>{
   for(const[k1,k2]of[['aName','bName'],['aScore','bScore'],['aDetail','bDetail']]){const t=S[k1];setField(k1,S[k2]);setField(k2,t);}
@@ -433,7 +435,7 @@ function showPoster(src,type,quiet){
 const reshow=()=>{if(S.src)showPoster(S.src,S.type,true);};
 
 /* ---------- editing (every change is saved and shared) ---------- */
-const syncKey=src=>/^m[1-8]$/.test(src)?src:'series';
+const syncKey=src=>/^m[1-8]$/.test(src)||src==='cfg'?src:'series';
 function edit(src,mutate){
   const structural=mutate()===true;
   markChanged(syncKey(src));
@@ -460,20 +462,39 @@ function photoPick(src){const l=el('label','drop phot');const im=el('img');im.al
 function posterBtns(list){const b=el('div','pbtns'+(list.length===1?' one':''));
   for(const[t,fn,primary]of list){const x=el('button',primary?'primary':'',t);x.type='button';x.onclick=fn;b.append(x);}return b;}
 
-function autoWinner(r,A,B){const n=s=>parseFloat(String(s||'').split(/[\/\-]/)[0]);const a=n(r.a),b=n(r.b);
-  if(isNaN(a)||isNaN(b)||a===b||(r.w&&!r.autoW))return false;
-  const w=a>b?A:B;if(r.w===w)return false;r.w=w;r.autoW=true;autoResult(r);return true;}
-function autoResult(r){if(r.result&&!r.autoRes)return;r.result=r.w?`${r.w} won`:'';r.autoRes=true;}
+const syncResultField=(src,x)=>{const e=document.querySelector(`[data-f="${src}-res"]`);if(e&&document.activeElement!==e)e.value=x.result||'';};
+/* ---------- cricket result: runs if the side batting first wins, wickets left if the chasing side wins ---------- */
+const wicketsPerSide=()=>{const w=parseInt(S.cfg&&S.cfg.wk,10);return w>0&&w<=10?w:10;};
+function parseScore(s){const m=String(s||'').match(/^\s*(\d+)\s*(?:[\/\-]\s*(\d+))?/);return m?{r:+m[1],w:m[2]==null?0:+m[2]}:null;}
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+function cricketResult(scoreA,scoreB,A,B,firstSide){
+  const first=firstSide==='b'?'b':'a',second=first==='a'?'b':'a',T={a:A,b:B},sc={a:parseScore(scoreA),b:parseScore(scoreB)};
+  const f=sc[first],s=sc[second];if(!f||!s)return null;
+  if(f.r===s.r)return{w:'',text:'Match tied'};
+  if(f.r>s.r)return{w:T[first],text:`${T[first]} won by ${plural(f.r-s.r,'run')}`};
+  const left=wicketsPerSide()-s.w;
+  return{w:T[second],text:left>0?`${T[second]} won by ${plural(left,'wicket')}`:`${T[second]} won`};}
+// Scores decide the winner once both are entered; a tapped winner is kept only while scores are missing or tied.
+function recalc(r,A,B){
+  const c=cricketResult(r.a,r.b,A,B,r.bf),before=r.w||'';
+  if(c&&(c.w||!r.manualW)){r.w=c.w;r.manualW=false;}
+  if(!r.result||r.autoRes){r.result=c&&(c.w===r.w||!c.w&&!r.w)?c.text:(r.w?`${r.w} won`:'');r.autoRes=true;}
+  return(r.w||'')!==before;}
 
 function matchBody(m,r,A,B){
-  const n=m.n,src='m'+n,body=el('div','mb');
-  for(const[side,name,dk]of[['a',A,'aD'],['b',B,'bD']]){
+  const n=m.n,src='m'+n,body=el('div','mb'),first=r.bf==='b'?'b':'a';
+  const bo=el('div','bo');bo.append(el('span','',`Batting first: `),el('b','',first==='a'?A:B));
+  const sw=el('button','','Swap batting order');sw.type='button';
+  sw.onclick=()=>edit(src,()=>{const x=resOf(n);x.bf=x.bf==='b'?'a':'b';recalc(x,A,B);return true;});
+  bo.append(sw);body.append(bo);
+  for(const[side,name,dk]of(first==='a'?[['a',A,'aD'],['b',B,'bD']]:[['b',B,'bD'],['a',A,'aD']])){
     const row=el('div','srow');
-    const t=el('button','tm'+(r.w===name?' win':''));t.type='button';logoImg(t,name);t.append(el('span','',name));t.title='Tap to mark as winner';
-    t.onclick=()=>edit(src,()=>{const x=resOf(n);x.w=x.w===name?'':name;x.autoW=false;autoResult(x);
+    const t=el('button','tm'+(r.w===name?' win':''));t.type='button';logoImg(t,name);t.append(el('span','',name),el('em','',side===first?'1st':'Chase'));t.title='Tap to mark as winner';
+    t.onclick=()=>edit(src,()=>{const x=resOf(n);x.w=x.w===name?'':name;x.manualW=!!x.w;
+      if(!x.result||x.autoRes){const c=cricketResult(x.a,x.b,A,B,x.bf);x.result=c&&c.w===x.w?c.text:(x.w?`${x.w} won`:'');x.autoRes=true;}
       toast(x.w?`${name} won ${nice(m.stage)}`:'Winner cleared');return true;});
     row.append(t,
-      inp(`${src}-${side}`,val(r,side),'Score',v=>edit(src,()=>{const x=resOf(n);x[side]=v;return autoWinner(x,A,B);})),
+      inp(`${src}-${side}`,val(r,side),'Runs/wkts',v=>edit(src,()=>{const x=resOf(n);x[side]=v;const ch=recalc(x,A,B);syncResultField(src,x);return ch;})),
       inp(`${src}-${dk}`,val(r,dk),'Overs',v=>edit(src,()=>{resOf(n)[dk]=v;})));
     body.append(row);}
   body.append(inp(`${src}-res`,val(r,'result'),'Result line, e.g. HO Run Machines won by 14 runs',v=>edit(src,()=>{const x=resOf(n);x.result=v;x.autoRes=false;})));
@@ -523,12 +544,13 @@ function renderSeries(){keepFocus(()=>{
 /* ---------- shared results: Google Form writes, Google Sheet reads ---------- */
 const SYNC={form:'https://docs.google.com/forms/d/e/1FAIpQLSeNtxZaxR40FjFU2flhTilzphBShqH0C34UZG1AG8bLaxc33Q/formResponse',
   fk:'entry.53305936',fd:'entry.1625284417',sheet:'1sxU85YG7ZAJpbuZ11JWjF9vCap5yum4MbOTmuXLpODI'};
-const ALLKEYS=['m1','m2','m3','m4','m5','m6','m7','m8','series'];
-const dataOf=k=>k==='series'?S.series:(S.res[k.slice(1)]||{});
+const ALLKEYS=['m1','m2','m3','m4','m5','m6','m7','m8','series','cfg'];
+const dataOf=k=>k==='series'?S.series:k==='cfg'?S.cfg:(S.res[k.slice(1)]||{});
 const gen={};let sendT=null,pullN=0,lastOK=0,sending=false;
 const hhmm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function setMsg(t,cls){$('#syncMsg').textContent=t;$('#sync').className='sync'+(cls?' '+cls:'');}
-function markChanged(k){gen[k]=(gen[k]||0)+1;if(!S.pend.includes(k))S.pend.push(k);clearTimeout(sendT);sendT=setTimeout(flush,1200);setMsg('Saving…');}
+const syncOn=onWeb&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname); // local copies never touch the shared sheet
+function markChanged(k){if(!syncOn){persist();return;}gen[k]=(gen[k]||0)+1;if(!S.pend.includes(k))S.pend.push(k);clearTimeout(sendT);sendT=setTimeout(flush,1200);setMsg('Saving…');}
 async function flush(){
   clearTimeout(sendT);if(sending)return;sending=true;
   try{
@@ -544,9 +566,11 @@ async function flush(){
 const pickStr=(p,fs)=>{const y={};for(const f of fs)if(typeof p[f]==='string')y[f]=p[f].slice(0,300);return y;};
 function cleanData(k,o){
   if(!o||typeof o!=='object'||Array.isArray(o))return null;const x={};
+  if(k==='cfg'){if(typeof o.wk==='string'&&/^\d{0,2}$/.test(o.wk))x.wk=o.wk;return x;}
   if(k==='series'){for(const[a]of AWARDS){const p=o[a];if(p&&typeof p==='object')x[a]=pickStr(p,['name','team','stats']);}return x;}
   Object.assign(x,pickStr(o,['a','b','aD','bD','w','result']));
-  for(const f of['autoW','autoRes'])if(typeof o[f]==='boolean')x[f]=o[f];
+  for(const f of['manualW','autoRes'])if(typeof o[f]==='boolean')x[f]=o[f];
+  if(o.bf==='a'||o.bf==='b')x.bf=o.bf;
   if(o.mom&&typeof o.mom==='object')x.mom=pickStr(o.mom,['name','team','stats']);
   return x;}
 function applyRemote(j){
@@ -562,7 +586,7 @@ function applyRemote(j){
     if(S.pend.includes(k))continue; // this device has newer edits waiting to be sent
     let o;try{o=cleanData(k,JSON.parse(d));}catch(e){o=null;}if(!o)continue;
     if(JSON.stringify(o)===JSON.stringify(dataOf(k)))continue;
-    if(k==='series')S.series=o;else S.res[k.slice(1)]=o;changed=true;}
+    if(k==='series')S.series=o;else if(k==='cfg'){S.cfg=o;$('#wkInput').value=o.wk||'';}else S.res[k.slice(1)]=o;changed=true;}
   if(changed){renderSched();renderSeries();reshow();}
   persist();return changed;}
 function pull(){return new Promise(res=>{
@@ -575,6 +599,7 @@ function pull(){return new Promise(res=>{
   document.head.append(s);});}
 let syncing=false;
 async function syncNow(manual){
+  if(!syncOn){setMsg('Local copy: sharing is off. Use the GitHub website to share results.','warn');return;}
   if(syncing)return;syncing=true;
   try{
     if(S.pend.length)await flush();
@@ -588,6 +613,10 @@ setInterval(()=>{if(!document.hidden)syncNow();},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow();});
 addEventListener('online',()=>syncNow());
 
+const wkIn=$('#wkInput');wkIn.value=(S.cfg&&S.cfg.wk)||'';
+wkIn.addEventListener('input',()=>{S.cfg={wk:wkIn.value.replace(/\D/g,'').slice(0,2)};markChanged('cfg');
+  for(const m of SCHED){const r=S.res[m.n],A=teamOf(m,'a'),B=teamOf(m,'b');if(!r||!A||!B)continue;const old=r.result;recalc(r,A,B);if(r.result!==old)markChanged('m'+m.n);}
+  renderSched();renderSeries();reshow();persist();});
 renderSched();renderSeries();
 (async()=>{try{const db=await idb;if(!db)return;const st=db.transaction('p').objectStore('p');
   const[keys,vals]=await Promise.all([idbReq(st.getAllKeys()),idbReq(st.getAll())]);
