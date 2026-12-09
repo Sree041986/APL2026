@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A live event poster maker for sports matches. Enter team names, logos and final scores, upload player photos, and instantly render a final result poster or a Man of the Match and individual award winner poster. Pick a template and size, then download PNGs or show them full screen on a projector. Similar to a matchday graphics generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:ital,wght@0,400;0,700;1,800&family=Oswald:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: matchday control room — fast, confident, made for an operator at the pitch side.
@@ -101,6 +101,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         </select></div>
       <div><label for="tpl">Template</label>
         <select id="tpl">
+          <option value="card">Player card (MOM sample)</option>
           <option value="stadium">Stadium lights</option>
           <option value="diagonal">Diagonal split</option>
           <option value="clean">Clean light</option>
@@ -220,7 +221,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const cv=$('#cv'),ctx=cv.getContext('2d');
 const KEY='livePosterCreator.v1';
 const today=new Date().toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-const SAMPLE={type:'result',size:'1080x1350',tpl:'stadium',
+const SAMPLE={type:'result',size:'1080x1350',tpl:'card',
  evName:'APL 2026',evStage:'FINAL',evDate:'12 December 2026',evVenue:'Boulevard Cricket Ground, Salmiya',evSponsor:'Season 3 · Road to Final',
  cPrimary:'#0a1a4a',cSecond:'#1d3fa8',cAccent:'#f4c542',
  aName:'HO Run Machines',bName:'Salmiya Spartans',aScore:'86/4',bScore:'72/8',aDetail:'6 overs',bDetail:'6 overs',
@@ -369,8 +370,23 @@ function badge(img,name,cx,cy,r,P){
   ctx.restore();}
 
 /* ---------- backgrounds ---------- */
+const mixW=(h,a)=>{const n=parseInt(h.slice(1),16);const c=[n>>16&255,n>>8&255,n&255].map(v=>Math.round(v+(255-v)*a));return `rgb(${c})`;};
+const MONT="Montserrat, Arial, sans-serif";
 function background(W,H,P){
   const t=S.tpl;
+  if(t==='card'){
+    const u=Math.min(W,H);
+    const g=ctx.createLinearGradient(W,0,0,H);g.addColorStop(0,mixW(P.sec,.35));g.addColorStop(.55,P.sec);g.addColorStop(1,P.pri);
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    const tri=(a,al)=>{ctx.fillStyle=`rgba(255,255,255,${al})`;ctx.beginPath();ctx.moveTo(a[0]*W,a[1]*H);for(let i=2;i<a.length;i+=2)ctx.lineTo(a[i]*W,a[i+1]*H);ctx.closePath();ctx.fill();};
+    tri([0,.35,.55,1,0,1],.07);tri([.2,0,.75,0,.05,.7],.06);tri([.55,0,1,0,1,.6],.05);tri([.5,1,1,.45,1,1],.05);
+    const dots=(x0,y0,cols,rows,flip)=>{const sp=u*.032,r=u*.006;ctx.fillStyle='#fff';
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){ctx.globalAlpha=.06+.28*((flip?cols-i:i+1)/cols)*(1-j/rows);ctx.beginPath();ctx.arc(x0+i*sp,y0+j*sp,r,0,7);ctx.fill();}
+      ctx.globalAlpha=1;};
+    dots(W*.74,H*.035,8,5,false);dots(W*.03,H*.74,6,6,true);
+    ctx.fillStyle='rgba(255,255,255,.12)';
+    for(let i=0;i<14;i++){const x=((i*137)%100)/100*W,y=((i*71)%100)/100*H,s=u*.012;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+s*1.6,y+s*.4);ctx.lineTo(x+s*.4,y+s*1.4);ctx.closePath();ctx.fill();}
+    return;}
   if(t==='clean'){
     const u=Math.min(W,H),band=headerY(W,H,u)+u*.04;
     ctx.fillStyle='#f6f7fb';ctx.fillRect(0,0,W,H);
@@ -418,7 +434,7 @@ function footer(W,H,P,u){
   const parts=[S.evVenue,S.evDate].filter(Boolean).join('  •  ');
   const fy=H-H*.025;
   text(S.evSponsor,W/2,fy,u*.026,{f:'Inter',w:'600',c:P.light?'#fff':'rgba(255,255,255,.75)',maxW:W*.9});
-  text(parts.toUpperCase(),W/2,fy-u*.045,u*.03,{f:'Oswald',w:'500',c:P.light?P.pri:'#fff',maxW:W*.9,spacing:2});
+  text(parts.toUpperCase(),W/2,fy-u*.045,u*.03,{f:S.tpl==='card'?MONT:'Oswald',w:'500',c:P.light?P.pri:'#fff',maxW:W*.9,spacing:2});
 }
 
 /* ---------- result poster ---------- */
@@ -502,6 +518,47 @@ function drawAward(W,H,P,u){
   footer(W,H,P,u);
 }
 
+/* ---------- award poster: player card (MOM sample style) ---------- */
+function drawAwardCard(W,H,P,u){
+  const tall=H/W>1.5,pink='#e6336b',soft=mixW(P.sec,.6);
+  // header: logo with event name beside it
+  const lx=W*.07,ly=u*.05,lh=u*.12;let hx=lx;
+  if(imgs.evLogo){const lw=lh*imgs.evLogo.width/imgs.evLogo.height;ctx.drawImage(imgs.evLogo,lx,ly,lw,lh);hx=lx+lw+u*.025;}
+  text((S.evName||'').toUpperCase(),hx,ly+lh*.45,u*.042,{align:'left',f:MONT,w:'italic 800',maxW:W*.55});
+  text([S.evStage,S.evDate].filter(Boolean).join(' · ').toUpperCase(),hx,ly+lh*.85,u*.026,{align:'left',f:MONT,w:'700',c:soft,maxW:W*.55});
+  let colX,colW,titleTop,cx,cy,cw,ch,ribY,x0,x1;
+  if(tall){colX=W/2;colW=W*.84;titleTop=H*.13;cw=W*.56;ch=cw*1.3;cx=W/2;cy=H*.55;ribY=H*.765;x0=W*.08;x1=W*.92;}
+  else{colX=W*.29;colW=W*.42;titleTop=H*.27;cw=Math.min(W*.41,H*.68/1.5);ch=Math.min(H*.68,cw*1.65);cx=W-W*.07-cw/2;cy=H*.5;ribY=H*.66;x0=W*.08;x1=Math.max(W*.63,cx-cw/2+W*.06);}
+  // title: PLAYER / of the / MATCH
+  const t=(S.awTitle||'PLAYER OF THE MATCH').toUpperCase().trim(),parts=t.split(' OF THE ');
+  let lines;
+  if(parts.length===2)lines=[[parts[0],1],['OF THE',.4],[parts[1],1]];
+  else{const w=t.split(/\s+/),h=Math.ceil(w.length/2);lines=w.length>1?[[w.slice(0,h).join(' '),1],[w.slice(h).join(' '),1]]:[[t,1]];}
+  const big=u*(tall?.13:.115);let y=titleTop;
+  for(const[s,k]of lines){const sz=big*k;y+=sz*.92;text(s,colX,y,sz,{f:MONT,w:'italic 800',maxW:colW,shadow:10});y+=sz*.12;}
+  if(S.plTeam)text(S.plTeam.toUpperCase(),colX,y+u*.045,u*.032,{f:MONT,w:'700',c:soft,maxW:colW,spacing:2});
+  // tilted photo card
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(.07);
+  ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=u*.03;ctx.shadowOffsetY=u*.01;
+  ctx.fillStyle='#fff';ctx.fillRect(-cw/2,-ch/2,cw,ch);ctx.shadowColor='transparent';
+  const b=u*.018,ix=-cw/2+b,iy=-ch/2+b,iw=cw-2*b,ih=ch-2*b;
+  ctx.beginPath();ctx.rect(ix,iy,iw,ih);ctx.clip();
+  ctx.fillStyle=mixW(P.sec,.55);ctx.fillRect(ix,iy,iw,ih);
+  if(imgs.plPhoto)cover(imgs.plPhoto,ix,iy,iw,ih,S.zoom,S.offX,S.offY);else silhouette(ix,iy,iw,ih,P);
+  ctx.restore();
+  photoBox={x:cx-cw/2,y:cy-ch/2,w:cw,h:ch};
+  const tl=findLogo(S.plTeam);if(tl){const r=u*.07;badge(tl,S.plTeam,cx+cw/2-r*.4,cy-ch/2+r*.5,r,P);}
+  // pink name ribbon
+  const rh=u*.085,sk=rh*.3;
+  ctx.fillStyle=pink;ctx.beginPath();ctx.moveTo(x0+sk,ribY-rh/2);ctx.lineTo(x1+sk,ribY-rh/2);ctx.lineTo(x1,ribY+rh/2);ctx.lineTo(x0,ribY+rh/2);ctx.closePath();ctx.fill();
+  text((S.plName||'PLAYER NAME').toUpperCase(),(x0+x1+sk)/2,ribY+u*.004,u*.055,{f:MONT,w:'italic 800',base:'middle',maxW:(x1-x0)*.85});
+  // stats
+  const st=(S.plStats||'').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,3);
+  let sy=ribY+rh/2+u*.065;
+  st.forEach((s,i)=>{text(s,tall?W/2:colX,sy,u*(i?.032:.05),{f:MONT,w:i?'700':'400',c:i?soft:'#fff',maxW:tall?W*.84:colW});sy+=u*(i?.042:.05);});
+  footer(W,H,P,u);
+}
+
 /* ---------- render loop ---------- */
 function queue(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();persist();});}
 function render(){
@@ -512,7 +569,7 @@ function render(){
   ctx.clearRect(0,0,W,H);
   background(W,H,P);
   photoBox=null;
-  if(S.type==='award')drawAward(W,H,P,u);else drawResult(W,H,P,u);
+  if(S.type==='award')(S.tpl==='card'?drawAwardCard:drawAward)(W,H,P,u);else drawResult(W,H,P,u);
   if($('#show').classList.contains('on'))$('#show img').src=cv.toDataURL('image/png');
 }
 
@@ -571,7 +628,7 @@ $('#reset').onclick=()=>{S={...SAMPLE};$$('[data-k]').forEach(el=>el.value=S[el.
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200);}
 
 render();
-(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>Promise.all(["400 40px 'Bebas Neue'","700 40px Oswald","500 40px Oswald","800 40px Inter","600 40px Inter"].map(f=>document.fonts.load(f).catch(()=>{})))).then(render);
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>Promise.all(["400 40px 'Bebas Neue'","700 40px Oswald","500 40px Oswald","800 40px Inter","600 40px Inter","italic 800 40px Montserrat","700 40px Montserrat","400 40px Montserrat"].map(f=>document.fonts.load(f).catch(()=>{})))).then(render);
 }
 </script>
 </body>
