@@ -49,6 +49,22 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .drop img{width:40px;height:40px;object-fit:cover;border-radius:8px;background:#0002}
 .drop input{display:none}
 .pane{display:none}.pane.on{display:block}
+.sched{display:flex;flex-direction:column;gap:10px}
+.mcard{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--field)}
+.mcard.cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.mh{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:8px}
+.mh span{color:var(--muted);font-weight:600;white-space:nowrap}
+.mt{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center}
+.tm{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;line-height:1.25;padding:6px 8px;min-height:56px;background:var(--panel)}
+.tm img{width:34px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.tm span{flex:1}
+.tm em{font-style:normal;font-weight:800;white-space:nowrap}
+.tm.win{border-color:#1a9b55;background:color-mix(in srgb,#1a9b55 16%,var(--panel))}
+.tm.win span::after{content:' ✓ Won';color:#1a9b55;font-weight:800;white-space:nowrap}
+.tm:disabled{opacity:.65;cursor:default;font-style:italic}
+.vs{font-size:12px;color:var(--muted);font-weight:800}
+.ma{display:flex;gap:6px;margin-top:8px}.ma button{flex:1;min-height:40px;font-size:13px;padding:0 8px}
+.backup{margin-top:14px}.backup summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
 .brand{height:60px;width:60px;object-fit:contain;border-radius:10px;background:#000}
 .tpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tpick button{min-height:44px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.2;border-radius:10px;white-space:normal}
@@ -88,6 +104,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <div class="card">
     <h2>Poster</h2>
     <div class="tabs" id="typeTabs">
+      <button data-type="fixture">Match day</button>
       <button data-type="result" class="on">Final result</button>
       <button data-type="award">Man of the Match / Award</button>
     </div>
@@ -111,13 +128,29 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 
   <div class="card">
     <div class="tabs" id="paneTabs">
-      <button data-pane="event" class="on">Event</button>
+      <button data-pane="schedule" class="on">Schedule</button>
       <button data-pane="match">Teams &amp; score</button>
       <button data-pane="award">Award</button>
       <button data-pane="roster">Players</button>
+      <button data-pane="event">Event</button>
     </div>
 
-    <div class="pane on" id="p-event">
+    <div class="pane on" id="p-schedule">
+      <p class="hint" style="margin-top:0">Saturday 12 December 2026 · Boulevard Cricket Ground, Salmiya. Tap <b>Match day</b> or <b>Result</b> to load a match into the poster. Tap a team to mark it the winner; semi-finals, third place and the final fill in automatically.</p>
+      <div class="sched" id="sched"></div>
+      <details class="backup">
+        <summary>Back up or move results to another device</summary>
+        <p class="hint">Results are saved in this browser on this device. To use them on another phone or laptop, copy the code here and paste it there.</p>
+        <textarea id="resCode" aria-label="Results code" placeholder="Results code appears here, or paste one"></textarea>
+        <div class="bar" style="margin-top:8px">
+          <button type="button" id="resCopy">Copy results</button>
+          <button type="button" id="resLoad">Load pasted results</button>
+          <button type="button" id="resClear">Clear all results</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="pane" id="p-event">
       <label for="evName">Event name</label><input type="text" id="evName" data-k="evName">
       <label for="evStage">Stage / match title</label><input type="text" id="evStage" data-k="evStage" list="stageList">
       <datalist id="stageList">
@@ -143,8 +176,6 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     </div>
 
     <div class="pane" id="p-match">
-      <label for="fixture">Load a fixture</label>
-      <select id="fixture"><option value="">Choose a match from the schedule…</option></select>
       <label>Team A: tap a logo</label><div class="tpick" data-pick="aName"></div>
       <label>Team B: tap a logo</label><div class="tpick" data-pick="bName"></div>
       <label>Replace team logos (optional)</label>
@@ -227,12 +258,12 @@ const SAMPLE={type:'result',size:'1080x1350',tpl:'card',
  aName:'HO Run Machines',bName:'Salmiya Spartans',aScore:'86/4',bScore:'72/8',aDetail:'6 overs',bDetail:'6 overs',
  result:'HO Run Machines won by 14 runs',potm:'Player of the Match: Arjun Nair',
  awTitle:'MAN OF THE MATCH',plName:'Arjun Nair',plTeam:'HO Run Machines',plStats:'78 runs (46 balls)\n6 fours · 4 sixes\n1 catch',
- zoom:1,offX:0,offY:0};
-let S={...SAMPLE};
+ zoom:1,offX:0,offY:0,matchTime:'',cur:0,res:{}};
+let S={...SAMPLE,res:{}};
 const imgs={evLogo:null,aLogo:null,bLogo:null,plPhoto:null};
 let roster=[],selPlayer=-1,gallery=[],pending=false,photoBox=null;
 
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved};}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved,res:saved.res||{}};}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 
 /* ---------- bind form ---------- */
@@ -244,7 +275,7 @@ $('#size').value=S.size;$('#tpl').value=S.tpl;
 $('#size').onchange=e=>{S.size=e.target.value;queue();};
 $('#tpl').onchange=e=>{S.tpl=e.target.value;queue();};
 const setType=t=>{S.type=t;$$('#typeTabs button').forEach(b=>b.classList.toggle('on',b.dataset.type===t));queue();};
-$$('#typeTabs button').forEach(b=>b.onclick=()=>{setType(b.dataset.type);showPane(b.dataset.type==='award'?'award':'match');});
+$$('#typeTabs button').forEach(b=>b.onclick=()=>{setType(b.dataset.type);showPane({award:'award',fixture:'schedule'}[b.dataset.type]||'match');});
 setType(S.type);
 const showPane=p=>{$$('#paneTabs button').forEach(b=>b.classList.toggle('on',b.dataset.pane===p));$$('.pane').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));};
 $$('#paneTabs button').forEach(b=>b.onclick=()=>showPane(b.dataset.pane));
@@ -256,7 +287,9 @@ const setField=(k,v)=>{S[k]=v;const el=$(`[data-k="${k}"]`);if(el)el.value=v;};
 $('#autoResult').onclick=()=>{
   const n=s=>parseFloat(String(s).split(/[\/\-]/)[0]);const a=n(S.aScore),b=n(S.bScore);
   if(isNaN(a)||isNaN(b)){toast('Enter numeric scores first');return;}
-  setField('result',a===b?'Match tied':`${a>b?S.aName:S.bName} won by ${Math.abs(a-b)}`);queue();
+  setField('result',a===b?'Match tied':`${a>b?S.aName:S.bName} won by ${Math.abs(a-b)}`);
+  const r=curRes();if(r){saveCur();if(a!==b){r.w=a>b?S.aName:S.bName;toast(`${r.w} marked as winner`);}renderSched();}
+  queue();
 };
 $('#swap').onclick=()=>{
   for(const[k1,k2]of[['aName','bName'],['aScore','bScore'],['aDetail','bDetail']]){const t=S[k1];setField(k1,S[k2]);setField(k2,t);}
@@ -315,16 +348,66 @@ $$('.tpick').forEach(box=>{const k=box.dataset.pick;
 markPickers();
 const brand=$('#brandLogo');if(onWeb){brand.src='logos/apl.jpeg';brand.onerror=()=>brand.remove();}else brand.remove();
 
-/* ---------- fixtures from the Road to Final schedule ---------- */
-const FIX=[['MATCH 1','HO Run Machines','Salmiya Spartans'],['MATCH 2','HO Yorker Kings','City Chargers'],
-  ['MATCH 3','Fahaheel Falcons','Jahra Jaguars'],['MATCH 4','Mahboula Mavericks','Farwaniya Fighters'],
-  ['SEMI-FINAL 1'],['SEMI-FINAL 2'],['THIRD-PLACE PLAYOFF'],['FINAL']];
-const fx=$('#fixture');
-FIX.forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=f[1]?`${f[0]}: ${f[1]} v ${f[2]}`:`${f[0]} (pick teams below)`;fx.append(o);});
-fx.onchange=()=>{const f=FIX[fx.value];if(!f)return;setField('evStage',f[0]);
-  if(f[1]){setField('aName',f[1]);setField('bName',f[2]);}
-  for(const k of['aScore','bScore','result','potm'])setField(k,'');
-  applyLib();markPickers();setType('result');fx.value='';toast(f[0]+' loaded. Enter the scores.');};
+/* ---------- Road to Final schedule, results and bracket ---------- */
+const SCHED=[
+  {n:1,stage:'MATCH 1',time:'12.15 PM',a:'HO Run Machines',b:'Salmiya Spartans'},
+  {n:2,stage:'MATCH 2',time:'1.15 PM',a:'HO Yorker Kings',b:'City Chargers'},
+  {n:3,stage:'MATCH 3',time:'2.15 PM',a:'Fahaheel Falcons',b:'Jahra Jaguars'},
+  {n:4,stage:'MATCH 4',time:'3.15 PM',a:'Mahboula Mavericks',b:'Farwaniya Fighters'},
+  {n:5,stage:'SEMI-FINAL 1',time:'4.25 PM',a:['W',1],b:['W',2]},
+  {n:6,stage:'SEMI-FINAL 2',time:'5.25 PM',a:['W',3],b:['W',4]},
+  {n:7,stage:'THIRD-PLACE PLAYOFF',time:'6.45 PM',a:['L',5],b:['L',6]},
+  {n:8,stage:'FINAL',time:'8.00 PM',a:['W',5],b:['W',6]}];
+const nice=s=>s.charAt(0)+s.slice(1).toLowerCase();
+function teamOf(m,side){const v=m[side];if(typeof v==='string')return v;
+  const[k,src]=v,r=S.res[src];if(!r||!r.w)return null;
+  const sm=SCHED[src-1],A=teamOf(sm,'a'),B=teamOf(sm,'b');return k==='W'?r.w:(r.w===A?B:A);}
+const slotLabel=(m,side)=>{const[k,src]=m[side];return `${k==='W'?'Winner':'Loser'} of ${nice(SCHED[src-1].stage)}`;};
+function curRes(){if(!S.cur)return null;const m=SCHED[S.cur-1];if(!m||teamOf(m,'a')!==S.aName||teamOf(m,'b')!==S.bName)return null;
+  return S.res[S.cur]||(S.res[S.cur]={});}
+function saveCur(){const r=curRes();if(!r)return;r.a=S.aScore;r.b=S.bScore;r.result=S.result;r.potm=S.potm;}
+['#aScore','#bScore','#result','#potm'].forEach(id=>$(id).addEventListener('input',()=>{if(curRes()){saveCur();renderSched();}}));
+function loadMatch(m,type){
+  const A=teamOf(m,'a'),B=teamOf(m,'b');
+  if(!A||!B){toast(`Mark the winners of the earlier matches first`);return;}
+  S.cur=m.n;S.matchTime=m.time;setField('evStage',m.stage);setField('aName',A);setField('bName',B);
+  const r=S.res[m.n]||{};setField('aScore',r.a||'');setField('bScore',r.b||'');setField('result',r.result||'');setField('potm',r.potm||'');
+  applyLib();markPickers();setType(type);renderSched();
+  if(type==='result')showPane('match');
+  toast(`${nice(m.stage)} loaded: ${A} v ${B}`);}
+function setWinner(m,name){const r=S.res[m.n]||(S.res[m.n]={});r.w=r.w===name?'':name;
+  renderSched();queue();
+  const next=SCHED.filter(x=>[x.a,x.b].some(v=>Array.isArray(v)&&v[1]===m.n)).filter(x=>teamOf(x,'a')&&teamOf(x,'b'));
+  toast(r.w?`${name} won ${nice(m.stage)}`+(next.length?`. ${nice(next[0].stage)}: ${teamOf(next[0],'a')} v ${teamOf(next[0],'b')}`:''):`Winner cleared for ${nice(m.stage)}`);}
+function renderSched(){
+  const box=$('#sched');box.textContent='';
+  for(const m of SCHED){
+    const r=S.res[m.n]||{},c=document.createElement('div');
+    c.className='mcard'+(r.w?' done':'')+(S.cur===m.n?' cur':'');
+    const h=document.createElement('div');h.className='mh';
+    const hb=document.createElement('b');hb.textContent=`${nice(m.stage)}`;const hs=document.createElement('span');hs.textContent=m.time;h.append(hb,hs);
+    const row=document.createElement('div');row.className='mt';
+    ['a','b'].forEach((side,i)=>{
+      const name=teamOf(m,side),b=document.createElement('button');b.type='button';b.className='tm'+(name&&r.w===name?' win':'');
+      if(name){if(onWeb){const im=document.createElement('img');im.alt='';im.src=logoSrc(name);im.onerror=()=>im.remove();b.append(im);}
+        const s=document.createElement('span');s.textContent=name;b.append(s);
+        const sc=r[side];if(sc){const e=document.createElement('em');e.textContent=sc;b.append(e);}
+        b.title='Tap to mark as winner';b.onclick=()=>setWinner(m,name);}
+      else{b.disabled=true;const s=document.createElement('span');s.textContent=slotLabel(m,side);b.append(s);}
+      row.append(b);if(!i){const v=document.createElement('span');v.className='vs';v.textContent='v';row.append(v);}});
+    const act=document.createElement('div');act.className='ma';
+    for(const[label,type]of[['Match day poster','fixture'],['Result poster','result']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>loadMatch(m,type);act.append(b);}
+    c.append(h,row,act);box.append(c);}
+  persist();}
+renderSched();
+$('#resCopy').onclick=async()=>{const code=JSON.stringify(S.res);$('#resCode').value=code;
+  try{await navigator.clipboard.writeText(code);toast('Results copied. Paste them on the other device.');}catch(e){$('#resCode').select();toast('Code shown in the box. Copy it from there.');}};
+$('#resLoad').onclick=()=>{try{const v=JSON.parse($('#resCode').value);if(!v||typeof v!=='object'||Array.isArray(v))throw 0;
+    const clean={};for(const k of Object.keys(v)){if(!/^[1-8]$/.test(k))continue;const o=v[k]||{},x={};for(const f of['a','b','result','potm','w'])if(typeof o[f]==='string')x[f]=o[f];clean[k]=x;}
+    S.res=clean;renderSched();queue();toast('Results loaded');}catch(e){toast('That code could not be read');}};
+let clearArmed=0;$('#resClear').onclick=e=>{const b=e.currentTarget;
+  if(!clearArmed){clearArmed=1;b.textContent='Tap again to clear';setTimeout(()=>{clearArmed=0;b.textContent='Clear all results';},3000);return;}
+  clearArmed=0;b.textContent='Clear all results';S.res={};S.cur=0;renderSched();toast('All results cleared');};
 
 /* ---------- roster ---------- */
 const nameFromFile=f=>f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
@@ -441,24 +524,27 @@ function footer(W,H,P,u){
 function drawResult(W,H,P,u){
   const wide=W>H,compact=H/W<1.15;
   const L=compact?{t:.24,cy:.38,r:.09,n:.065,sc:.155,d:.2,ns:.05,ss:.1,bh:.085}:{t:.255,cy:.42,r:.13,n:.07,sc:.18,d:.23,ns:.06,ss:.12,bh:.1};
+  const fx=S.type==='fixture';
   const hdr=header(W,H,P,u);
   const stageY=Math.max(hdr+u*(compact?.065:.085),H*L.t-u*.11),titleY=stageY+u*(compact?.1:.13);
   text(S.evStage||'FINAL',W/2,stageY,u*.05,{f:'Oswald',w:'500',c:P.light?P.sec:P.acc,maxW:W*.8,spacing:6});
-  text('FINAL RESULT',W/2,titleY,u*(compact?.12:.14),{c:P.light?P.pri:'#fff',maxW:W*.92,shadow:P.light?0:20});
-  const r=u*L.r,cy=Math.max(H*L.cy,titleY+u*(compact?.04:.05)+r),gap=wide?W*.26:W*.25;
+  text(fx?'MATCH DAY':'FINAL RESULT',W/2,titleY,u*(compact?.12:.14),{c:P.light?P.pri:'#fff',maxW:W*.92,shadow:P.light?0:20});
+  const r=u*L.r*(fx?1.3:1),cy=Math.max(H*L.cy,titleY+u*(compact?.04:.05)+r),gap=wide?W*.26:W*.25;
   const teams=[[imgs.aLogo,S.aName,S.aScore,S.aDetail,W/2-gap],[imgs.bLogo,S.bName,S.bScore,S.bDetail,W/2+gap]];
   for(const[img,name,score,det,x]of teams){
     badge(img,name,x,cy,r,P);
     text(name.toUpperCase(),x,cy+r+u*L.n,u*L.ns,{f:'Oswald',w:'700',c:P.light?P.pri:'#fff',maxW:gap*1.6});
+    if(fx)continue;
     text(score,x,cy+r+u*L.sc,u*L.ss,{c:P.acc,maxW:gap*1.6,shadow:P.light?0:12});
     text(det,x,cy+r+u*L.d,u*.032,{f:'Inter',w:'600',c:P.light?P.mut:'rgba(255,255,255,.75)',maxW:gap*1.6});
   }
   ctx.beginPath();ctx.arc(W/2,cy,u*.06,0,7);ctx.fillStyle=P.acc;ctx.fill();
   text('VS',W/2,cy+u*.003,u*.06,{c:P.accInk,base:'middle'});
-  const bh=u*L.bh,by=Math.max(cy+r+u*L.d+u*.05+bh/2,H*.7),bw=Math.min(W*.86,u*1.0);
+  const bh=u*L.bh,by=fx?Math.max(cy+r+u*.13+bh/2,H*.62):Math.max(cy+r+u*L.d+u*.05+bh/2,H*.7),bw=Math.min(W*.86,u*1.0);
   rr(W/2-bw/2,by-bh/2,bw,bh,bh/2);ctx.fillStyle=P.acc;ctx.fill();
-  text((S.result||'').toUpperCase(),W/2,by+u*.003,u*.06,{c:P.accInk,base:'middle',maxW:bw*.9});
-  if(S.potm)text(S.potm,W/2,by+bh/2+u*(compact?.05:.06),u*.036,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',maxW:W*.86});
+  const banner=fx?[S.matchTime,S.evDate].filter(Boolean).join('  ·  '):S.result;
+  text((banner||'').toUpperCase(),W/2,by+u*.003,u*.06,{c:P.accInk,base:'middle',maxW:bw*.9});
+  if(S.potm&&!fx)text(S.potm,W/2,by+bh/2+u*(compact?.05:.06),u*.036,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',maxW:W*.86});
   footer(W,H,P,u);
 }
 
@@ -590,7 +676,7 @@ cv.addEventListener('wheel',e=>{if(S.type!=='award'||!imgs.plPhoto)return;e.prev
   setField('zoom',Math.max(.5,Math.min(3,S.zoom*(e.deltaY<0?1.05:.95))));queue();},{passive:false});
 
 /* ---------- export ---------- */
-const fileName=()=>{const base=S.type==='award'?`${S.awTitle}-${S.plName}`:`result-${S.aName}-vs-${S.bName}`;
+const fileName=()=>{const base=S.type==='award'?`${S.awTitle}-${S.plName}`:`${S.type==='fixture'?'matchday':'result'}-${S.evStage}-${S.aName}-vs-${S.bName}`;
   return base.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+`-${S.size}.png`;};
 let dlCap=null;
 if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dlCap=d;}).catch(()=>{});}
@@ -602,7 +688,7 @@ async function savePNG(url,name){
 }
 $('#dl').onclick=()=>{render();savePNG(cv.toDataURL('image/png'),fileName());};
 $('#snap').onclick=()=>{render();gallery.unshift({url:cv.toDataURL('image/png'),name:fileName(),
-  label:S.type==='award'?`${S.awTitle} · ${S.plName}`:`Result · ${S.aName} v ${S.bName}`});renderGallery();toast('Saved to gallery');};
+  label:S.type==='award'?`${S.awTitle} · ${S.plName}`:`${S.type==='fixture'?'Match day':'Result'} · ${S.aName} v ${S.bName}`});renderGallery();toast('Saved to gallery');};
 function renderGallery(){
   const g=$('#gal');g.textContent='';
   if(!gallery.length){g.innerHTML='<span class="empty">Posters you save during the event appear here.</span>';return;}
@@ -623,7 +709,7 @@ show.onclick=closeShow;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&show.classList.contains('on'))closeShow();});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)show.classList.remove('on');});
 
-$('#reset').onclick=()=>{S={...SAMPLE};$$('[data-k]').forEach(el=>el.value=S[el.dataset.k]);$('#size').value=S.size;$('#tpl').value=S.tpl;
+$('#reset').onclick=()=>{S={...SAMPLE,res:S.res,cur:0};$$('[data-k]').forEach(el=>el.value=S[el.dataset.k]);$('#size').value=S.size;$('#tpl').value=S.tpl;
   for(const k in imgs)imgs[k]=null;refreshThumbs();setType('result');toast('Sample restored');};
 
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200);}
