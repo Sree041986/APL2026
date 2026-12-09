@@ -49,6 +49,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .drop img{width:40px;height:40px;object-fit:cover;border-radius:8px;background:#0002}
 .drop input{display:none}
 .pane{display:none}.pane.on{display:block}
+.brand{height:60px;width:60px;object-fit:contain;border-radius:10px;background:#000}
+.tpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tpick button{min-height:44px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.2;border-radius:10px;white-space:normal}
+.tpick img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:#0a1a4a}
+.tpick button.on{outline:3px solid var(--acc);outline-offset:1px}
 .prev{position:sticky;top:12px;align-self:start;display:flex;flex-direction:column;gap:12px}
 .stage{background:repeating-conic-gradient(#0000 0 25%,#8881 0 50%) 0 0/24px 24px;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;justify-content:center}
 #cv{max-width:100%;max-height:72vh;width:auto;height:auto;border-radius:6px;box-shadow:0 10px 40px #0006;touch-action:none}
@@ -73,7 +78,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </head>
 <body>
 <header class="top">
-  <div><h1>Live Poster Creator</h1><p>Result, Man of the Match and award posters, created live at the venue</p></div>
+  <img id="brandLogo" class="brand" alt="APL 2026">
+  <div style="flex:1"><h1>Live Poster Creator</h1><p>Result, Man of the Match and award posters, created live at the venue</p></div>
   <span class="live"><i></i>LIVE PREVIEW</span>
 </header>
 
@@ -136,7 +142,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     </div>
 
     <div class="pane" id="p-match">
-      <label>All team logos (once per event)</label>
+      <label for="fixture">Load a fixture</label>
+      <select id="fixture"><option value="">Choose a match from the schedule…</option></select>
+      <label>Team A: tap a logo</label><div class="tpick" data-pick="aName"></div>
+      <label>Team B: tap a logo</label><div class="tpick" data-pick="bName"></div>
+      <label>Replace team logos (optional)</label>
       <label class="drop" id="logoLibDrop"><img alt="" style="display:none"><span id="logoLibInfo">Drop all team logos. Name files after the team (e.g. Jahra Jaguars.png) and they match automatically.</span><input type="file" accept="image/*" multiple></label>
       <div class="row">
         <div><label for="aName">Team A</label><input type="text" id="aName" data-k="aName" list="teamList"></div>
@@ -166,6 +176,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <input type="text" id="awTitle" data-k="awTitle" style="margin-top:8px" aria-label="Award title">
       <label for="plName">Player name</label><input type="text" id="plName" data-k="plName">
       <label for="plTeam">Team</label><input type="text" id="plTeam" data-k="plTeam" list="teamList">
+      <div class="tpick" data-pick="plTeam"></div>
       <label for="plStats">Stats (one per line, shown as chips)</label><textarea id="plStats" data-k="plStats"></textarea>
       <label>Player photo (cut-out PNG looks best)</label>
       <label class="drop" data-img="plPhoto"><img alt=""><span>Tap or drop photo</span><input type="file" accept="image/*"></label>
@@ -280,27 +291,39 @@ wireDrop($('#logoLibDrop'),async fs=>{for(const f of fs)logoLib.set(norm(nameFro
 const TEAMS=[...document.querySelectorAll('#teamList option')].map(o=>o.value);
 const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const tryImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
-async function repoLogoFiles(){
-  const m=location.hostname.match(/^([^.]+)\.github\.io$/i),repo=location.pathname.split('/').filter(Boolean)[0];
-  if(m&&repo){try{const res=await fetch(`https://api.github.com/repos/${m[1]}/${repo}/contents/logos`);
-    if(res.ok){const list=await res.json();return list.filter(f=>f.type==='file'&&/\.(png|jpe?g|webp)$/i.test(f.name)).map(f=>f.name);}}catch(e){}}
-  return null;}
+const logoSrc=t=>`logos/${slugify(t)}.jpeg`;
+const onWeb=/^https?:$/.test(location.protocol); // file:// images would block PNG export
 async function loadRepoLogos(){
-  if(!/^https?:$/.test(location.protocol))return;
-  let files=await repoLogoFiles(),n=0;
-  if(files){
-    for(const f of files){const img=await tryImg('logos/'+encodeURIComponent(f));if(!img)continue;
-      const key=norm(f.replace(/\.[^.]+$/,''));
-      if(/apl|event|league|tournament/.test(key)&&!TEAMS.some(t=>key.includes(norm(t)))){if(!imgs.evLogo)imgs.evLogo=img;}
-      else{logoLib.set(key,img);n++;}}
-  }else{
-    const ev=await tryImg('logos/apl.png');if(ev&&!imgs.evLogo)imgs.evLogo=ev;
-    for(const t of TEAMS){for(const ext of['png','jpg','jpeg','webp']){const img=await tryImg(`logos/${slugify(t)}.${ext}`);if(img){logoLib.set(norm(t),img);n++;break;}}}
-  }
-  if(n||imgs.evLogo){$('#logoLibInfo').textContent=`${n} team logo(s) loaded from the repo's logos folder. Drop files here to add or replace.`;
-    refreshThumbs();applyLib();queue();toast(`Loaded ${n} team logo(s)${imgs.evLogo?' and event logo':''}`);}
+  if(!onWeb)return;
+  const ev=await tryImg('logos/apl.jpeg')||await tryImg('logos/apl.png');if(ev&&!imgs.evLogo)imgs.evLogo=ev;
+  let n=0;
+  await Promise.all(TEAMS.map(async t=>{const img=await tryImg(logoSrc(t))||await tryImg(`logos/${slugify(t)}.png`);if(img){logoLib.set(norm(t),img);n++;}}));
+  if(n||imgs.evLogo){$('#logoLibInfo').textContent=`${n} team logos built in. Drop files here only to replace one.`;
+    refreshThumbs();applyLib();queue();toast(`Loaded ${n} team logos${imgs.evLogo?' and the APL logo':''}`);}
 }
 loadRepoLogos();
+
+/* ---------- tappable team logo pickers ---------- */
+function markPickers(){$$('.tpick').forEach(box=>box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',norm(b.dataset.team)===norm(S[box.dataset.pick]))));}
+$$('.tpick').forEach(box=>{const k=box.dataset.pick;
+  TEAMS.forEach(t=>{const b=document.createElement('button');b.type='button';b.dataset.team=t;b.title=t;
+    const s=document.createElement('span');s.textContent=t;
+    if(onWeb){const im=document.createElement('img');im.alt='';im.src=logoSrc(t);im.onerror=()=>im.remove();b.append(im);}
+    b.append(s);b.onclick=()=>{setField(k,t);applyLib();markPickers();queue();};box.append(b);});});
+['#aName','#bName','#plTeam'].forEach(id=>$(id).addEventListener('input',markPickers));
+markPickers();
+const brand=$('#brandLogo');if(onWeb){brand.src='logos/apl.jpeg';brand.onerror=()=>brand.remove();}else brand.remove();
+
+/* ---------- fixtures from the Road to Final schedule ---------- */
+const FIX=[['MATCH 1','HO Run Machines','Salmiya Spartans'],['MATCH 2','HO Yorker Kings','City Chargers'],
+  ['MATCH 3','Fahaheel Falcons','Jahra Jaguars'],['MATCH 4','Mahboula Mavericks','Farwaniya Fighters'],
+  ['SEMI-FINAL 1'],['SEMI-FINAL 2'],['THIRD-PLACE PLAYOFF'],['FINAL']];
+const fx=$('#fixture');
+FIX.forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=f[1]?`${f[0]}: ${f[1]} v ${f[2]}`:`${f[0]} (pick teams below)`;fx.append(o);});
+fx.onchange=()=>{const f=FIX[fx.value];if(!f)return;setField('evStage',f[0]);
+  if(f[1]){setField('aName',f[1]);setField('bName',f[2]);}
+  for(const k of['aScore','bScore','result','potm'])setField(k,'');
+  applyLib();markPickers();setType('result');fx.value='';toast(f[0]+' loaded. Enter the scores.');};
 
 /* ---------- roster ---------- */
 const nameFromFile=f=>f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
