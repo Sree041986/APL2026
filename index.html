@@ -385,7 +385,7 @@ function renderSched(){
     const r=S.res[m.n]||{},c=document.createElement('div');
     c.className='mcard'+(r.w?' done':'')+(S.cur===m.n?' cur':'');
     const h=document.createElement('div');h.className='mh';
-    const hb=document.createElement('b');hb.textContent=`${nice(m.stage)}`;const hs=document.createElement('span');hs.textContent=m.time;h.append(hb,hs);
+    const hb=document.createElement('b');hb.textContent=`${nice(m.stage)}`;const hs=document.createElement('span');hs.textContent='Planned '+m.time;hs.title='For reference only. Times are not printed on posters.';h.append(hb,hs);
     const row=document.createElement('div');row.className='mt';
     ['a','b'].forEach((side,i)=>{
       const name=teamOf(m,side),b=document.createElement('button');b.type='button';b.className='tm'+(name&&r.w===name?' win':'');
@@ -542,7 +542,7 @@ function drawResult(W,H,P,u){
   text('VS',W/2,cy+u*.003,u*.06,{c:P.accInk,base:'middle'});
   const bh=u*L.bh,by=fx?Math.max(cy+r+u*.13+bh/2,H*.62):Math.max(cy+r+u*L.d+u*.05+bh/2,H*.7),bw=Math.min(W*.86,u*1.0);
   rr(W/2-bw/2,by-bh/2,bw,bh,bh/2);ctx.fillStyle=P.acc;ctx.fill();
-  const banner=fx?[S.matchTime,S.evDate].filter(Boolean).join('  ·  '):S.result;
+  const banner=fx?S.evDate:S.result; // no match times on posters: timings may change
   text((banner||'').toUpperCase(),W/2,by+u*.003,u*.06,{c:P.accInk,base:'middle',maxW:bw*.9});
   if(S.potm&&!fx)text(S.potm,W/2,by+bh/2+u*(compact?.05:.06),u*.036,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',maxW:W*.86});
   footer(W,H,P,u);
