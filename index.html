@@ -521,14 +521,15 @@ function drawAward(W,H,P,u){
 /* ---------- award poster: player card (MOM sample style) ---------- */
 function drawAwardCard(W,H,P,u){
   const tall=H/W>1.5,pink='#e6336b',soft=mixW(P.sec,.6);
-  // header: logo with event name beside it
-  const lx=W*.07,ly=u*.05,lh=u*.12;let hx=lx;
-  if(imgs.evLogo){const lw=lh*imgs.evLogo.width/imgs.evLogo.height;ctx.drawImage(imgs.evLogo,lx,ly,lw,lh);hx=lx+lw+u*.025;}
-  text((S.evName||'').toUpperCase(),hx,ly+lh*.45,u*.042,{align:'left',f:MONT,w:'italic 800',maxW:W*.55});
-  text([S.evStage,S.evDate].filter(Boolean).join(' · ').toUpperCase(),hx,ly+lh*.85,u*.026,{align:'left',f:MONT,w:'700',c:soft,maxW:W*.55});
   let colX,colW,titleTop,cx,cy,cw,ch,ribY,x0,x1;
   if(tall){colX=W/2;colW=W*.84;titleTop=H*.13;cw=W*.56;ch=cw*1.3;cx=W/2;cy=H*.55;ribY=H*.765;x0=W*.08;x1=W*.92;}
   else{colX=W*.29;colW=W*.42;titleTop=H*.27;cw=Math.min(W*.41,H*.68/1.5);ch=Math.min(H*.68,cw*1.65);cx=W-W*.07-cw/2;cy=H*.5;ribY=H*.66;x0=W*.08;x1=Math.max(W*.63,cx-cw/2+W*.06);}
+  // header: logo with event name beside it, kept clear of the photo card
+  const lx=W*.07,ly=u*.05,lh=u*.12;let hx=lx;
+  if(imgs.evLogo){const lw=lh*imgs.evLogo.width/imgs.evLogo.height;ctx.drawImage(imgs.evLogo,lx,ly,lw,lh);hx=lx+lw+u*.025;}
+  const hW=tall?W*.8:Math.max(W*.2,cx-cw/2-hx-u*.04);
+  text((S.evName||'').toUpperCase(),hx,ly+lh*.45,u*.042,{align:'left',f:MONT,w:'italic 800',maxW:hW});
+  text([S.evStage,S.evDate].filter(Boolean).join(' · ').toUpperCase(),hx,ly+lh*.85,u*.026,{align:'left',f:MONT,w:'700',c:soft,maxW:hW});
   // title: PLAYER / of the / MATCH
   const t=(S.awTitle||'PLAYER OF THE MATCH').toUpperCase().trim(),parts=t.split(' OF THE ');
   let lines;
