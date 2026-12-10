@@ -961,7 +961,7 @@ function drawAwardCard(W,H,P,u){
   if(mm){const r=u*.036,cy0=ly+lh*.5+u*.07;badge(findLogo(mm.a)||imgs.aLogo,mm.a,hx+r,cy0,r,P,false);
     text('VS',hx+2*r+u*.035,cy0,u*.03,{f:MONT,w:'italic 800',c:'#fff',base:'middle'});
     badge(findLogo(mm.b)||imgs.bLogo,mm.b,hx+3*r+u*.07,cy0,r,P,false);
-    const tx=hx+4*r+u*.095;if(hW-(tx-hx)>u*.2)text(`${mm.a} v ${mm.b}`.toUpperCase(),tx,cy0+u*.01,u*.026,{align:'left',f:MONT,w:'700',c:soft,maxW:hW-(tx-hx)});}
+    const tx=hx+4*r+u*.095;if(hW-(tx-hx)>u*.2)vsText(mm.a,mm.b,tx,cy0+u*.01,u*.026,{align:'left',f:MONT,w:'700',c:soft,vc:'#ffd400',maxW:hW-(tx-hx)});}
   else text((hl[1]||'').toUpperCase(),hx,ly+lh*.5+u*.075,u*.028,{align:'left',f:MONT,w:'700',c:soft,maxW:hW});
   // title: PLAYER / of the / MATCH
   const t=(S.awTitle||'PLAYER OF THE MATCH').toUpperCase().trim(),parts=t.split(' OF THE ');
@@ -1012,16 +1012,25 @@ function photoIn(x,y,w,h,P){const ph=curPhoto();if(ph)cover(ph,x,y,w,h,S.zoom,S.
 /* "MATCH 1" with both team logos: used on Man of the Match posters */
 /* "MATCH 1", both team logos with VS, then the team names: about 0.19u tall */
 const STRIP_H=.19;
-function matchStrip(x,y,w,u,P,{c='#fff',sub='rgba(255,255,255,.8)',align='center',size=1}={}){
+/* "TEAM A vs TEAM B" on one line: the VS is smaller and in its own colour */
+function vsText(a,b,x,y,size,{f="'Bebas Neue'",w='400',c='#fff',vc=YEL,align='center',maxW=1e4,shadow=0}={}){
+  a=(a||'').toUpperCase();b=(b||'').toUpperCase();
+  const meas=s=>{ctx.font=font(w,s,f);const wa=ctx.measureText(a).width,wb=ctx.measureText(b).width;ctx.font=font('italic 800',s*.5,MONT);const wv=ctx.measureText('VS').width;return{wa,wb,wv,gap:s*.25,tot:wa+wb+wv+s*.5};};
+  let s=size,m=meas(s);while(s>12&&m.tot>maxW){s-=1;m=meas(s);}
+  const x0=align==='center'?x-m.tot/2:align==='right'?x-m.tot:x;
+  text(a,x0,y,s,{f,w,c,align:'left',shadow});
+  text('VS',x0+m.wa+m.gap,y-s*.16,s*.5,{f:MONT,w:'italic 800',c:vc,align:'left',shadow});
+  text(b,x0+m.wa+m.gap*2+m.wv,y,s,{f,w,c,align:'left',shadow});}
+function matchStrip(x,y,w,u,P,{c='#fff',sub='rgba(255,255,255,.8)',vc=YEL,align='center',size=1}={}){
   const m=momMatch();if(!m)return y;
   const r=u*.05*size,g=u*.065*size;
   text((m.stage||'').toUpperCase(),x,y,u*.03*size,{align,f:'Oswald',w:'700',c:sub,spacing:4,maxW:w});
   const cy=y+u*.025*size+r,ax=align==='center'?x-g-r:x+r,vx=align==='center'?x:x+2*r+g*.5,bx=align==='center'?x+g+r:x+3*r+g;
   badge(findLogo(m.a)||(m.a===S.aName?imgs.aLogo:null),m.a,ax,cy,r,P,false);
-  text('VS',vx,cy,u*.034*size,{f:MONT,w:'italic 800',c,base:'middle'});
+  text('VS',vx,cy,u*.034*size,{f:MONT,w:'italic 800',c:vc,base:'middle'});
   badge(findLogo(m.b)||(m.b===S.bName?imgs.bLogo:null),m.b,bx,cy,r,P,false);
   const ny=cy+r+u*.04*size;
-  text(`${m.a}  v  ${m.b}`.toUpperCase(),x,ny,u*.03*size,{align,f:'Oswald',w:'600',c,maxW:w});
+  vsText(m.a,m.b,x,ny,u*.032*size,{align,f:'Oswald',w:'600',c,vc,maxW:w});
   return ny;}
 
 /* ---------- style: scorecard (blue band, pink team boxes) ---------- */
@@ -1056,7 +1065,7 @@ function drawScore(W,H,P,u){
     text((S.plName||'PLAYER NAME').toUpperCase(),W/2,bt+u*.09*k,u*.085*k,{c:'#fff',maxW:bw*.78});
     const st=statLines();text((st[0]||'').toUpperCase(),W/2,bt+u*.165*k,u*.06*k,{c:YEL,maxW:bw*.86});
     y=bt+bh+pt;if(st[1]){y+=u*.05*k;text(st.slice(1,3).join('  ·  '),W/2,y,u*.028*k,{f:'Inter',w:'700',c:'#fff',maxW:W*.86});}
-    y+=u*.055*k;matchStrip(W/2,y,W*.86,u,P,{size:k});
+    y+=u*.055*k;matchStrip(W/2,y,W*.86,u,P,{vc:PUR,size:k});
   }else if(champ){
     text((S.evStage||'FINAL').toUpperCase(),W/2,y,u*.032*k,{f:MONT,w:'800',c:'#fff',spacing:3,maxW:W*.9});
     y+=u*.12*k;text('CHAMPIONS',W/2,y,u*.13*k,{c:YEL,maxW:W*.9,shadow:8});
@@ -1067,7 +1076,7 @@ function drawScore(W,H,P,u){
     if(S.potm)text(S.potm.toUpperCase(),W/2,bt+bh+pt+u*.06*k,u*.03*k,{f:MONT,w:'800',c:'#fff',maxW:W*.86});
   }else{
     text(`${fx?'MATCH DAY':'FINAL RESULT'} · ${S.evStage||''}`.toUpperCase(),W/2,y,u*.032*k,{f:MONT,w:'800',c:'#fff',spacing:2,maxW:W*.9});
-    y+=u*.1*k;text(`${S.aName} VS ${S.bName}`.toUpperCase(),W/2,y,u*.095*k,{c:YEL,maxW:W*.92,shadow:8});
+    y+=u*.1*k;vsText(S.aName,S.bName,W/2,y,u*.095*k,{c:YEL,vc:'#fff',maxW:W*.92,shadow:8});
     const bw=Math.min(W*.33,u*.38),bh=u*(fx?.22:.25)*k,pt=u*.05*k,bt=y+u*.09*k,gap=bw/2+u*.09;
     for(const[img,name,score,det,cx]of[[imgs.aLogo,S.aName,S.aScore,S.aDetail,W/2-gap],[imgs.bLogo,S.bName,S.bScore,S.bDetail,W/2+gap]]){
       pent(cx,bt,bw,bh,pt);
@@ -1195,7 +1204,7 @@ function drawSide(W,H,P,u,pop){
   }
   // match strip on Man of the Match posters
   if(award&&momMatch()){if(st){const g=ctx.createLinearGradient(0,H-u*.55,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.45,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,.85)');ctx.fillStyle=g;ctx.fillRect(0,H-u*.55,W,u*.55);matchStrip(W/2,H-u*.33,W*.8,u,P,{size:.95});}
-    else matchStrip(x0,H-u*.27*s,Math.max(u*.3,G.edge(H)-x0-u*.04),u,P,{c:INK,sub:pop?P.sec:'rgba(0,0,0,.6)',align:'left',size:s});}
+    else matchStrip(x0,H-u*.27*s,Math.max(u*.3,G.edge(H)-x0-u*.04),u,P,{c:INK,sub:pop?P.sec:'rgba(0,0,0,.6)',vc:pop?P.sec:'#fff',align:'left',size:s});}
   // footer
   const ft=[S.evVenue,S.evDate].filter(Boolean).join('  •  ').toUpperCase();
   if(st){const g=ctx.createLinearGradient(0,H-u*.16,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=g;ctx.fillRect(0,H-u*.16,W,u*.16);
