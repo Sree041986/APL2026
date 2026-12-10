@@ -801,11 +801,17 @@ function header(W,H,P,u){
   const top=u*.03;
   if(imgs.evLogo){const lh=aplH(W,H,u),lw=lh*imgs.evLogo.width/imgs.evLogo.height;aplLogo(W/2-lw/2,top,lh);return top+lh;}
   const y=top+u*.065;text((S.evName||'').toUpperCase(),W/2,y,u*.055,{maxW:W*.88,spacing:3,f:"Oswald",w:'700'});return y;}
+/* "Season 3 · Semi-Final": the season from the footer line plus the stage of this poster */
+function seasonLine(){
+  const src=S.src||'',base=(S.evSponsor||'').split('·')[0].trim();
+  const n=/^m[1-8]$/.test(src)?+src.slice(1):0;
+  const stage=n>=1&&n<=4?'Road to Final':n===5||n===6?'Semi-Final':n===7?'Third-Place Playoff':n===8||src==='champ'?'Final':'';
+  return src?[base,stage].filter(Boolean).join('  ·  '):(S.evSponsor||'');}
+const venueLine=()=>[S.evVenue,S.evDate].filter(Boolean).join('  •  ').toUpperCase();
 function footer(W,H,P,u){
-  const parts=[S.evVenue,S.evDate].filter(Boolean).join('  •  ');
-  const fy=H-H*.025;
-  text(S.evSponsor,W/2,fy,u*.026,{f:'Inter',w:'600',c:P.light?'#fff':'rgba(255,255,255,.75)',maxW:W*.9});
-  text(parts.toUpperCase(),W/2,fy-u*.045,u*.03,{f:S.tpl==='card'?MONT:'Oswald',w:'500',c:P.light?P.pri:'#fff',maxW:W*.9,spacing:2});
+  const fy=H-H*.022;
+  text(venueLine(),W/2,fy,u*.021,{f:S.tpl==='card'?MONT:'Oswald',w:'500',c:'rgba(255,255,255,.75)',maxW:W*.9,spacing:1});
+  text(seasonLine().toUpperCase(),W/2,fy-u*.04,u*.046,{f:'Oswald',w:'700',c:S.tpl==='score'?YEL:P.acc,maxW:W*.9,spacing:3,shadow:8});
 }
 
 /* ---------- result poster ---------- */
@@ -1133,7 +1139,7 @@ function drawSide(W,H,P,u,pop){
   if(imgs.evLogo){lgW=lh*imgs.evLogo.width/imgs.evLogo.height;
     if(pop){aplLogo(W-lgW-u*.04,u*.035,lh);lgB=u*.035+lh;y=u*.05;}else{aplLogo(x0,y,lh);y+=lh;}}
   const mw=yy=>{let m=st?W*.88:G.edge(yy)-x0-u*.04;if(pop&&yy<lgB+u*.02)m=Math.min(m,W-lgW-u*.1-x0);return Math.max(u*.2,m);};
-  const mom=award&&momMatch(),fitsAbovePanel=yy=>yy<(st?G.top(x0)-u*.02:H-u*(mom?.32*s:.08));
+  const mom=award&&momMatch(),fitsAbovePanel=yy=>yy<(st?G.top(x0)-u*.02:H-u*(mom?.37*s:.13));
   const[n1,n2]=award?nameParts(S.plName||'Player Name'):champ?nameParts(S.aName):[];
   if(!pop){
     // ---- bold split ----
@@ -1204,12 +1210,15 @@ function drawSide(W,H,P,u,pop){
   }
   // match strip on Man of the Match posters
   if(award&&momMatch()){if(st){const g=ctx.createLinearGradient(0,H-u*.55,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.45,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,.85)');ctx.fillStyle=g;ctx.fillRect(0,H-u*.55,W,u*.55);matchStrip(W/2,H-u*.33,W*.8,u,P,{size:.95});}
-    else matchStrip(x0,H-u*.27*s,Math.max(u*.3,G.edge(H)-x0-u*.04),u,P,{c:INK,sub:pop?P.sec:'rgba(0,0,0,.6)',vc:pop?P.sec:'#fff',align:'left',size:s});}
+    else matchStrip(x0,H-u*.32*s,Math.max(u*.3,G.edge(H)-x0-u*.04),u,P,{c:INK,sub:pop?P.sec:'rgba(0,0,0,.6)',vc:pop?P.sec:'#fff',align:'left',size:s});}
   // footer
-  const ft=[S.evVenue,S.evDate].filter(Boolean).join('  •  ').toUpperCase();
-  if(st){const g=ctx.createLinearGradient(0,H-u*.16,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=g;ctx.fillRect(0,H-u*.16,W,u*.16);
-    text(ft,W/2,H-u*.045,u*.028,{f:'Oswald',w:'500',c:'#fff',maxW:W*.9,spacing:2});}
-  else text(ft,x0,H-u*.04,u*.024,{align:'left',f:'Oswald',w:'600',c:'rgba(0,0,0,.72)',maxW:Math.min(W*.36,G.edge(H)-x0-u*.03),spacing:1});
+  const ft=venueLine(),sl=seasonLine().toUpperCase();
+  if(st){const g=ctx.createLinearGradient(0,H-u*.2,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.8)');ctx.fillStyle=g;ctx.fillRect(0,H-u*.2,W,u*.2);
+    text(sl,W/2,H-u*.07,u*.046,{f:'Oswald',w:'700',c:pop?'#ffd21f':'#ff8a1d',maxW:W*.9,spacing:3});
+    text(ft,W/2,H-u*.03,u*.021,{f:'Oswald',w:'500',c:'rgba(255,255,255,.8)',maxW:W*.9,spacing:1});}
+  else{const mw=Math.min(W*.4,G.edge(H)-x0-u*.03);
+    text(sl,x0,H-u*.068,u*.04*s,{align:'left',f:'Oswald',w:'700',c:pop?P.sec:INK,maxW:mw,spacing:2});
+    text(ft,x0,H-u*.032,u*.019*s,{align:'left',f:'Oswald',w:'600',c:'rgba(0,0,0,.65)',maxW:mw,spacing:1});}
 }
 
 /* ---------- render loop ---------- */
