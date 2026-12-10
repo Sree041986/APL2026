@@ -251,6 +251,7 @@ button.mh:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-r
         <div><label for="bDetail">Detail B</label><input type="text" id="bDetail" data-k="bDetail"></div>
         <div><label class="drop" data-img="aLogo"><img alt=""><span>Logo A</span><input type="file" accept="image/*"></label></div>
         <div><label class="drop" data-img="bLogo"><img alt=""><span>Logo B</span><input type="file" accept="image/*"></label></div>
+        <div style="grid-column:1/-1"><label class="drop" data-img="teamPhoto"><img alt=""><span>Team photo (result poster)</span><input type="file" accept="image/*"></label></div>
       </div>
       <label for="result">Result line</label><input type="text" id="result" data-k="result">
       <div class="bar" style="margin-top:8px">
@@ -324,7 +325,10 @@ const SAMPLE={type:'result',size:'1080x1350',tpl:'card',
  awTitle:'MAN OF THE MATCH',plName:'Arjun Nair',plTeam:'HO Run Machines',plStats:'78 runs (46 balls)\n6 fours · 4 sixes\n1 catch',
  zoom:1,offX:0,offY:0,cur:0,src:'',open:1,res:{},series:{},cfg:{},seen:{},seenN:0,pend:[]};
 let S={...SAMPLE,res:{},series:{},cfg:{},seen:{},pend:[]};
-const imgs={evLogo:null,aLogo:null,bLogo:null,plPhoto:null};
+const imgs={evLogo:null,aLogo:null,bLogo:null,plPhoto:null,teamPhoto:null};
+/* the photo the current poster shows: player photo on awards, team photo on results */
+const curPhoto=()=>S.type==='award'?imgs.plPhoto:S.type==='result'?imgs.teamPhoto:null;
+let lastPh=null;const resetPhotoPos=()=>{lastPh=curPhoto();setField('zoom',1);setField('offX',0);setField('offY',0);};
 let roster=[],selPlayer=-1,gallery=[],pending=false,photoBox=null;
 
 try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)S={...SAMPLE,...saved,res:saved.res||{},series:saved.series||{},cfg:saved.cfg||{},seen:saved.seen||{},pend:Array.isArray(saved.pend)?saved.pend:[]};}catch(e){}
@@ -375,8 +379,9 @@ const wireDrop=(el,onFiles)=>{
   el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('over');onFiles([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')));});
 };
 $$('.drop[data-img]').forEach(d=>wireDrop(d,async fs=>{if(!fs[0])return;
-  imgs[d.dataset.img]=d.dataset.img==='plPhoto'&&S.src&&S.src!=='champ'?await putPhoto(S.src,fs[0]):await readImg(fs[0]);
-  if(d.dataset.img==='plPhoto'){setField('zoom',1);setField('offX',0);setField('offY',0);}refreshThumbs();queue();}));
+  const k=d.dataset.img,mk=/^m[1-8]$/.test(S.src||'');
+  imgs[k]=k==='plPhoto'&&S.src&&S.src!=='champ'?await putPhoto(S.src,fs[0]):k==='teamPhoto'&&mk?await putPhoto('t'+S.src.slice(1),fs[0]):await readImg(fs[0]);
+  if(k==='plPhoto'||k==='teamPhoto')resetPhotoPos();refreshThumbs();queue();}));
 refreshThumbs();
 
 /* ---------- team logo library ---------- */
@@ -457,6 +462,7 @@ function showPoster(src,type,quiet){
     const n=+src.slice(1),m=SCHED[n-1],A=teamOf(m,'a'),B=teamOf(m,'b');
     if(!A||!B){if(!quiet)toast('Mark the winners of the earlier matches first');return;}
     const r=S.res[n]||{},mom=val(r.mom,'name');
+    imgs.teamPhoto=PH.get('t'+n)||null;
     S.cur=n;setField('evStage',m.stage);setField('aName',A);setField('bName',B);
     setField('aScore',val(r,'a'));setField('bScore',val(r,'b'));setField('aDetail',val(r,'aD'));setField('bDetail',val(r,'bD'));
     setField('result',val(r,'result'));setField('potm',mom?`Player of the Match: ${mom}`:'');
@@ -474,7 +480,7 @@ function showPoster(src,type,quiet){
     const a=AWARDS.find(x=>x[0]===src);if(!a)return;
     setField('evStage','TOURNAMENT AWARDS');setAward(a[1],S.series[src],src);type='award';label=a[2];
   }
-  const moved=S.src!==src;S.src=src;applyLib();markPickers();refreshThumbs();setType(type);
+  const moved=S.src!==src;S.src=src;applyLib();markPickers();refreshThumbs();setType(type);if(curPhoto()!==lastPh)resetPhotoPos();
   if(!quiet||moved){renderSched();renderSeries();}
   if(!quiet){toast(label+' poster ready');if(innerWidth<=900)$('.stage').scrollIntoView({behavior:'smooth',block:'start'});}
 }
@@ -498,12 +504,14 @@ function area(f,v,ph,on){const i=el('textarea');i.dataset.f=f;i.value=v;i.placeh
   i.addEventListener('input',()=>on(i.value));return i;}
 function pick(f,opts,v,ph,on){const s=el('select');s.dataset.f=f;s.setAttribute('aria-label',ph);
   s.append(new Option(ph,''));opts.forEach(o=>s.append(new Option(o,o)));s.value=v;s.onchange=()=>on(s.value);return s;}
-function photoPick(src){const l=el('label','drop phot');const im=el('img');im.alt='';const p=PH.get(src);
+function photoPick(src,what='player'){const team=what==='team',key=team?'t'+src.slice(1):src;
+  const l=el('label','drop phot');const im=el('img');im.alt='';const p=PH.get(key);
   if(p)im.src=p.src;else im.style.display='none';
-  const sp=el('span','',p?'Photo added. Tap to change':'Add player photo');const f=el('input');f.type='file';f.accept='image/*';
+  const done=team?'Team photo added. Tap to change':'Player photo added. Tap to change';
+  const sp=el('span','',p?done:team?'Add team photo (result poster)':'Add player photo (Man of the Match)');const f=el('input');f.type='file';f.accept='image/*';
   l.append(im,sp,f);
-  wireDrop(l,async fs=>{if(!fs[0])return;const img=await putPhoto(src,fs[0]);im.src=img.src;im.style.display='';sp.textContent='Photo added. Tap to change';
-    if(S.src===src){imgs.plPhoto=img;setField('zoom',1);setField('offX',0);setField('offY',0);refreshThumbs();queue();}toast('Photo saved on this device');});
+  wireDrop(l,async fs=>{if(!fs[0])return;const img=await putPhoto(key,fs[0]);im.src=img.src;im.style.display='';sp.textContent=done;
+    if(S.src===src){imgs[team?'teamPhoto':'plPhoto']=img;if(curPhoto()===img)resetPhotoPos();refreshThumbs();queue();}toast(team?'Team photo saved on this device':'Photo saved on this device');});
   return l;}
 function posterBtns(list){const b=el('div','pbtns'+(list.length===1?' one':''));
   for(const[t,fn,primary]of list){const x=el('button',primary?'primary':'',t);x.type='button';x.onclick=fn;b.append(x);}return b;}
@@ -543,7 +551,8 @@ function matchBody(m,r,A,B){
       inp(`${src}-${side}`,val(r,side),'Runs/wkts',v=>edit(src,()=>{const x=resOf(n);x[side]=v;const ch=recalc(x,A,B);syncResultField(src,x);return ch;})),
       inp(`${src}-${dk}`,val(r,dk),'Overs',v=>edit(src,()=>{resOf(n)[dk]=v;})));
     body.append(row);}
-  body.append(inp(`${src}-res`,val(r,'result'),'Result line, e.g. HO Run Machines won by 14 runs',v=>edit(src,()=>{const x=resOf(n);x.result=v;x.autoRes=false;})));
+  body.append(inp(`${src}-res`,val(r,'result'),'Result line, e.g. HO Run Machines won by 14 runs',v=>edit(src,()=>{const x=resOf(n);x.result=v;x.autoRes=false;})),
+    photoPick(src,'team'));
   body.append(el('h3','','Man of the Match'));
   const mom=()=>{const x=resOf(n);return x.mom||(x.mom={});};
   body.append(inp(`${src}-mn`,val(r.mom,'name'),'Player name',v=>edit(src,()=>{mom().name=v;}),'plList'),
@@ -786,7 +795,6 @@ function header(W,H,P,u){
 function footer(W,H,P,u){
   const parts=[S.evVenue,S.evDate].filter(Boolean).join('  •  ');
   const fy=H-H*.025;
-  ctx.fillStyle=hexA(P.acc,.9);ctx.fillRect(W/2-u*.05,fy-u*.095,u*.1,Math.max(2,u*.004));
   text(S.evSponsor,W/2,fy,u*.026,{f:'Inter',w:'600',c:P.light?'#fff':'rgba(255,255,255,.75)',maxW:W*.9});
   text(parts.toUpperCase(),W/2,fy-u*.045,u*.03,{f:S.tpl==='card'?MONT:'Oswald',w:'500',c:P.light?P.pri:'#fff',maxW:W*.9,spacing:2});
 }
@@ -794,6 +802,7 @@ function footer(W,H,P,u){
 /* ---------- result poster ---------- */
 function drawResult(W,H,P,u){
   const wide=W>H,tall=H/W>=1.15,fx=S.type==='fixture';
+  if(!fx&&imgs.teamPhoto){photoIn(0,0,W,H,P);const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,hexA(P.pri,.85));g.addColorStop(.4,hexA(P.sec,.45));g.addColorStop(.7,hexA(P.pri,.75));g.addColorStop(1,hexA(P.pri,.95));ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
   const titleY=topBlock(W,H,P,u,S.evStage||'FINAL',fx?'MATCH DAY':'FINAL RESULT',P.light?P.pri:'#fff');
   const L=tall?{r:.11,n:.065,ns:.055,sc:.1,ss:.11,d:.05,bh:.085,g:.06}:{r:.1,n:.06,ns:.05,sc:.09,ss:.1,d:.045,bh:.075,g:.05};
   const r=u*L.r*(fx?1.3:1),gap=W*.25;
@@ -812,7 +821,7 @@ function drawResult(W,H,P,u){
   text('VS',W/2,cy+u*.004,u*.06,{c:P.accInk,base:'middle'});
   const last=fx?nameY+u*.03:nameY+u*(L.sc+L.d);
   const bh=u*L.bh,by=Math.min(Math.max(last+u*L.g+bh/2,tall?H*.72:0),H*.975-u*.18-bh/2),bw=Math.min(W*.86,u*1.0);
-  banner(W/2,by,bw,bh,P,fx?S.evDate:S.result,u*.055); // no match times on posters: timings may change
+  if(fx?S.evDate:S.result)banner(W/2,by,bw,bh,P,fx?S.evDate:S.result,u*.055); // no match times on posters: timings may change
   if(S.potm&&!fx)text(S.potm,W/2,by+bh/2+u*.05,u*.034,{f:'Inter',w:'800',c:P.light?P.pri:'#fff',maxW:W*.86});
   footer(W,H,P,u);
 }
@@ -908,7 +917,7 @@ function stripes(x,y,w,h,col,gap){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);c
   for(let i=-h;i<w+h;i+=gap){ctx.beginPath();ctx.moveTo(x+i,y+h);ctx.lineTo(x+i+h*.6,y);ctx.stroke();}ctx.restore();}
 function rays(cx,cy,r,col){ctx.save();ctx.translate(cx,cy);for(let i=0;i<18;i++){ctx.rotate(Math.PI/9);const g=ctx.createLinearGradient(0,0,0,-r);
   g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-r*.1,-r);ctx.lineTo(r*.1,-r);ctx.closePath();ctx.fill();}ctx.restore();}
-function photoIn(x,y,w,h,P){if(imgs.plPhoto)cover(imgs.plPhoto,x,y,w,h,S.zoom,S.offX,S.offY);else silhouette(x,y,w,h,P);photoBox={x,y,w,h};}
+function photoIn(x,y,w,h,P){const ph=curPhoto();if(ph)cover(ph,x,y,w,h,S.zoom,S.offX,S.offY);else silhouette(x,y,w,h,P);photoBox={x,y,w,h};}
 /* "MATCH 1" with both team logos: used on Man of the Match posters */
 /* "MATCH 1", both team logos with VS, then the team names: about 0.19u tall */
 const STRIP_H=.19;
@@ -926,17 +935,17 @@ function matchStrip(x,y,w,u,P,{c='#fff',sub='rgba(255,255,255,.8)',align='center
 
 /* ---------- style: scorecard (blue band, pink team boxes) ---------- */
 function drawScore(W,H,P,u){
-  const award=S.type==='award',champ=S.type==='champion',fx=S.type==='fixture',wide=W/H>1.3,tall=H/W>1.5;
+  const award=S.type==='award',champ=S.type==='champion',fx=S.type==='fixture',wide=W/H>1.3,tall=H/W>1.5,tp=S.type==='result'&&imgs.teamPhoto;
   ctx.fillStyle=SKY;ctx.fillRect(0,0,W,H);
-  const hb=H*(award?(tall?.46:wide?.4:H/W<1.15?.38:.44):(tall?.3:wide?.36:H/W<1.15?.3:.34));
+  const hb=H*(award?(tall?.46:wide?.4:H/W<1.15?.38:.44):tp?(tall?.4:wide?.38:H/W<1.15?.32:.38):(tall?.3:wide?.36:H/W<1.15?.3:.34));
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,hb);ctx.clip();
-  if(award){ctx.fillStyle=P.pri;ctx.fillRect(0,0,W,hb);photoIn(0,0,W,hb,P);}
+  if(award||tp){ctx.fillStyle=P.pri;ctx.fillRect(0,0,W,hb);photoIn(0,0,W,hb,P);}
   else{const g=ctx.createLinearGradient(0,0,0,hb);g.addColorStop(0,P.pri);g.addColorStop(1,P.sec);ctx.fillStyle=g;ctx.fillRect(0,0,W,hb);stripes(0,0,W,hb,'rgba(255,255,255,.05)',u*.05);}
   ctx.fillStyle=PINK;star(u*.05,u*.05,u*.17,u*.12,12,.1);ctx.fill();
   ctx.fillStyle=YEL;for(let i=0;i<8;i++){const a=i*Math.PI/4+.2,cx=W-u*.02,cy=hb*.62;poly([[cx+Math.cos(a)*u*.04,cy+Math.sin(a)*u*.04],[cx+Math.cos(a-.18)*u*.13,cy+Math.sin(a-.18)*u*.13],[cx+Math.cos(a+.18)*u*.13,cy+Math.sin(a+.18)*u*.13]]);ctx.fill();}
   ctx.restore();
   if(imgs.evLogo){const ra=imgs.evLogo.width/imgs.evLogo.height;
-    if(award){const lh=u*.2;aplLogo(W-lh*ra-u*.035,u*.03,lh);}else{const lh=hb*.78;aplLogo(W/2-lh*ra/2,hb*.08,lh);}}
+    if(award||tp){const lh=u*.2;aplLogo(W-lh*ra-u*.035,u*.03,lh);}else{const lh=hb*.78;aplLogo(W/2-lh*ra/2,hb*.08,lh);}}
   // zigzag edge with dots
   const tw=u*.09,th=u*.045;ctx.fillStyle=SKY;ctx.beginPath();ctx.moveTo(-1,hb+1);
   for(let x=0;x<W+tw;x+=tw){ctx.lineTo(x+tw/2,hb-th);ctx.lineTo(x+tw,hb+1);}ctx.lineTo(W+tw,H);ctx.lineTo(-1,H);ctx.closePath();ctx.fill();
@@ -986,7 +995,7 @@ function drawScore(W,H,P,u){
 
 /* ---------- styles: bold split (orange) and yellow pop ---------- */
 function drawSide(W,H,P,u,pop){
-  const award=S.type==='award',champ=S.type==='champion',fx=S.type==='fixture';
+  const award=S.type==='award',champ=S.type==='champion',fx=S.type==='fixture',tp=S.type==='result'&&imgs.teamPhoto;
   const st=H/W>1.5,s=H/W<1.15?.8:1,x0=W*.06;
   // background
   if(pop){ctx.fillStyle='#ffd21f';ctx.fillRect(0,0,W,H);}
@@ -1000,11 +1009,11 @@ function drawSide(W,H,P,u,pop){
     if(!(award&&momMatch())){ctx.fillStyle=GRN;poly([[W*.2,H*.8],[W*.23,H*.8],[W*.15,H],[W*.12,H]]);ctx.fill();}}
   ctx.save();poly(G.pts);ctx.clip();
   const B=G.box;
-  if(award){ctx.fillStyle=P.pri;ctx.fillRect(B.x,B.y,B.w,B.h);photoIn(B.x,B.y,B.w,B.h,P);}
+  if(award||tp){ctx.fillStyle=P.pri;ctx.fillRect(B.x,B.y,B.w,B.h);photoIn(B.x,B.y,B.w,B.h,P);}
   else{const g=ctx.createLinearGradient(B.x,B.y,B.x+B.w,B.y+B.h);g.addColorStop(0,P.sec);g.addColorStop(1,'#050b1f');ctx.fillStyle=g;ctx.fillRect(B.x,B.y,B.w,B.h);stripes(B.x,B.y,B.w,B.h,'rgba(255,255,255,.05)',u*.04);}
   ctx.restore();
   const vs=(x,y)=>text('VS',x,y,u*.08,{f:MONT,w:'italic 800',c:pop?'#ffd21f':'#ff8a1d',base:'middle'});
-  if(!award){
+  if(!award&&!tp){
     if(st){const yT=H*Math.max(ta,tb),cy=(yT+H)/2-u*.03,r=Math.min((H-yT)*.3,u*.17);
       if(champ){rays(W/2,cy,r*2.2,hexA(P.acc,.35));badge(imgs.aLogo,S.aName,W/2,cy,r*1.3,P,false);}
       else{badge(imgs.aLogo,S.aName,W*.27,cy,r,P,false);badge(imgs.bLogo,S.bName,W*.73,cy,r,P,false);vs(W/2,cy);}}
@@ -1121,7 +1130,7 @@ function render(){
 /* ---------- drag photo on canvas ---------- */
 /* one finger (or mouse) drags the photo, two fingers pinch to zoom and move it */
 const pts=new Map();let drag=null;
-const canEditPhoto=()=>S.type==='award'&&photoBox&&imgs.plPhoto;
+const canEditPhoto=()=>photoBox&&curPhoto();
 const clampOff=v=>Math.max(-1.5,Math.min(1.5,v)),clampZoom=v=>Math.max(.5,Math.min(4,v));
 function startGesture(){
   const r=cv.getBoundingClientRect(),k=cv.width/r.width,p=[...pts.values()];
@@ -1141,7 +1150,7 @@ cv.addEventListener('pointermove',e=>{if(!drag||!pts.has(e.pointerId))return;e.p
   setField('offY',clampOff(drag.oy+(mid.y-drag.mid.y)*drag.k/(photoBox.h/2)));queue();});
 const endPt=e=>{if(!pts.delete(e.pointerId))return;if(pts.size)startGesture();else{drag=null;cv.style.cursor='';}};
 cv.addEventListener('pointerup',endPt);cv.addEventListener('pointercancel',endPt);
-cv.addEventListener('wheel',e=>{if(S.type!=='award'||!imgs.plPhoto)return;e.preventDefault();
+cv.addEventListener('wheel',e=>{if(!canEditPhoto())return;e.preventDefault();
   setField('zoom',clampZoom(S.zoom*(e.deltaY<0?1.05:.95)));queue();},{passive:false});
 
 /* ---------- export ---------- */
