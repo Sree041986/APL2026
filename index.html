@@ -767,12 +767,12 @@ function topBlock(W,H,P,u,stage,title,titleColor){
   if(tall){let y;
     if(imgs.evLogo){const lh=Math.min(u*.3,H*.16),lw=lh*imgs.evLogo.width/imgs.evLogo.height;aplLogo(W/2-lw/2,top,lh);y=top+lh;}
     else{y=top+u*.07;text((S.evName||'').toUpperCase(),W/2,y,u*.055,{f:'Oswald',w:'700',spacing:3,maxW:W*.88});}
-    const sy=y+u*.085;stageText(W/2,sy,stage,u*.045,W*.8,P,u);
-    const ty=sy+u*.13;text(title,W/2,ty,u*.13,{c:titleColor,maxW:W*.92,shadow:P.light?0:20,...TF()});return ty;}
+    const sy=y+u*.1;stageText(W/2,sy,stage,u*.068,W*.8,P,u);
+    const ty=sy+u*.14;text(title,W/2,ty,u*.13,{c:titleColor,maxW:W*.92,shadow:P.light?0:20,...TF()});return ty;}
   let side=u*.06,sy=u*.1,ty=u*.215;
   if(imgs.evLogo)side=u*.04+aplLogo(u*.04,top,u*.2)+u*.03;
   else{text((S.evName||'').toUpperCase(),W/2,top+u*.05,u*.045,{f:'Oswald',w:'700',spacing:3,maxW:W*.6});sy=u*.12;ty=u*.235;}
-  const mw=W-2*side;stageText(W/2,sy,stage,u*.04,mw,P,u);
+  const mw=W-2*side;stageText(W/2,sy+u*.005,stage,u*.056,mw,P,u);
   text(title,W/2,ty,u*.12,{c:titleColor,maxW:mw,shadow:P.light?0:20,...TF()});return ty+u*.02;}
 /* player card titles use the bold italic tournament font */
 const TF=()=>S.tpl==='card'?{f:MONT,w:'italic 800'}:{};
@@ -961,14 +961,16 @@ function drawCut(W,H,P,u){
   const res=fx?S.evDate:S.result;
   const tH=tl.reduce((a,l,i)=>a+(tl.length===3&&i===1?.075:.13),0);
   const sr=award?.21:.15,rh=award?.085:.15;
-  const need=tH+.14+(pairs.length?Math.ceil(pairs.length/2)*sr+.02:0)+rows.length*rh+(award&&rows.length?.03:0);
+  const stg=(award&&momMatch())||champ?(S.evStage||''):'';
+  const need=tH+(stg?.08:0)+.14+(pairs.length?Math.ceil(pairs.length/2)*sr+.02:0)+rows.length*rh+(award&&rows.length?.03:0);
   const top=imgs.evLogo?u*.17:u*.05,bottom=H-u*(res?.22:.13);
   const k=Math.max(.55,Math.min(1.15,(bottom-top)/(u*need)));
   let y=top+(tall?Math.max(0,(bottom-top-u*need*k)*.35):0);
+  if(stg){y+=u*.065*k;text(stg.toUpperCase(),xr,y,u*.065*k,{align:'right',f:'Oswald',w:'700',c:YEL,spacing:2,maxW:cw,shadow:6});y+=u*.015*k;}
   tl.forEach((l,i)=>{const sm=tl.length===3&&i===1;y+=u*(sm?.075:.13)*k;text(l,xr,y,u*(sm?.08:.15)*k,{align:'right',c:'#fff',maxW:cw,shadow:10});});
   y+=u*.045*k;const nb=u*.085*k,nl=(award?S.plName||'PLAYER NAME':champ?S.aName:S.evStage)||'';
   if(nl){ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=u*.02;slant(x0,y,cw,nb,nb*.3);ctx.fillStyle=YEL;ctx.fill();ctx.restore();
-    text(nl.toUpperCase(),cx,y+nb*.54,u*.05*k,{f:'Oswald',w:'700',c:INK,base:'middle',maxW:cw*.84,spacing:1});}
+    text(nl.toUpperCase(),cx,y+nb*.54,u*(award?.05:.06)*k,{f:'Oswald',w:'700',c:INK,base:'middle',maxW:cw*.84,spacing:1});}
   y+=nb;
   if(pairs.length){y+=u*.02*k;pairs.forEach((p,i)=>{const xx=pairs.length===1?cx:x0+cw*(i%2?.79:.21),yy=y+u*(Math.floor(i/2)*sr+.165)*k;
       if(p.num){text(p.num,xx,yy,u*.18*Math.min(k,1),{c:'#fff',maxW:cw*.42,shadow:10});if(p.label)text(p.label.toUpperCase(),xx,yy+u*.045*k,u*.036*k,{f:'Oswald',w:'700',c:YEL,maxW:cw*.48,spacing:1});}
@@ -1027,7 +1029,7 @@ function drawAwardCard(W,H,P,u){
   if(imgs.evLogo)hx=lx+aplLogo(lx,ly,lh)+u*.03;
   const hW=tall||cy-ch/2>ly+lh+u*.03?W-hx-W*.06:Math.max(W*.15,cx-cw/2-hx-u*.04);
   const hl=imgs.evLogo?[S.evStage,S.evDate]:[S.evName,[S.evStage,S.evDate].filter(Boolean).join(' · ')];
-  text((hl[0]||'').toUpperCase(),hx,ly+lh*.5,u*.05,{align:'left',f:MONT,w:'italic 800',maxW:hW,shadow:8});
+  text((hl[0]||'').toUpperCase(),hx,ly+lh*.5,u*.066,{align:'left',f:MONT,w:'italic 800',maxW:hW,shadow:8});
   ctx.fillStyle=P.acc;ctx.fillRect(hx,ly+lh*.5+u*.02,u*.07,Math.max(3,u*.006));
   const mm=momMatch();
   if(mm){const r=u*.036,cy0=ly+lh*.5+u*.07;badge(findLogo(mm.a)||imgs.aLogo,mm.a,hx+r,cy0,r,P,false);
@@ -1104,8 +1106,8 @@ function vsText(a,b,x,y,size,{f="'Bebas Neue'",w='400',c='#fff',vc=YEL,align='ce
 function matchStrip(x,y,w,u,P,{c='#fff',sub='rgba(255,255,255,.8)',vc=YEL,align='center',size=1}={}){
   const m=momMatch();if(!m)return y;
   const r=u*.05*size,g=u*.065*size;
-  text((m.stage||'').toUpperCase(),x,y,u*.03*size,{align,f:'Oswald',w:'700',c:sub,spacing:4,maxW:w});
-  const cy=y+u*.025*size+r,ax=align==='center'?x-g-r:x+r,vx=align==='center'?x:x+2*r+g*.5,bx=align==='center'?x+g+r:x+3*r+g;
+  text((m.stage||'').toUpperCase(),x,y,u*.046*size,{align,f:'Oswald',w:'700',c:sub,spacing:3,maxW:w});
+  const cy=y+u*.03*size+r,ax=align==='center'?x-g-r:x+r,vx=align==='center'?x:x+2*r+g*.5,bx=align==='center'?x+g+r:x+3*r+g;
   badge(findLogo(m.a)||(m.a===S.aName?imgs.aLogo:null),m.a,ax,cy,r,P,false);
   text('VS',vx,cy,u*.034*size,{f:MONT,w:'italic 800',c:vc,base:'middle'});
   badge(findLogo(m.b)||(m.b===S.bName?imgs.bLogo:null),m.b,bx,cy,r,P,false);
@@ -1138,7 +1140,7 @@ function drawScore(W,H,P,u){
   const pent=(cx,y,w,h,pt)=>{poly([[cx-w/2,y],[cx+w/2,y],[cx+w/2,y+h],[cx,y+h+pt],[cx-w/2,y+h]]);ctx.fillStyle=PINK;ctx.fill();};
   let y=top+u*.06*k;
   if(award){
-    text([S.evStage,S.plTeam].filter(Boolean).join(' · ').toUpperCase(),W/2,y,u*.03*k,{f:MONT,w:'800',c:'#fff',spacing:1,maxW:W*.9});
+    text((S.evStage||S.plTeam||'').toUpperCase(),W/2,y,u*.056*k,{f:MONT,w:'italic 800',c:'#fff',spacing:1,maxW:W*.9,shadow:6});
     y+=u*.1*k;text((S.awTitle||'AWARD').toUpperCase(),W/2,y,u*.1*k,{c:YEL,maxW:W*.9,shadow:8});
     const bw=Math.min(W*.8,u*.82),bh=u*.2*k,pt=u*.045*k,bt=y+u*.035*k;pent(W/2,bt,bw,bh,pt);
     const tl=findLogo(S.plTeam);if(tl)badge(tl,S.plTeam,W/2-bw/2+u*.02,bt+u*.01,u*.065*k,P,false);
@@ -1147,7 +1149,7 @@ function drawScore(W,H,P,u){
     y=bt+bh+pt;if(st[1]){y+=u*.05*k;text(st.slice(1,3).join('  ·  '),W/2,y,u*.028*k,{f:'Inter',w:'700',c:'#fff',maxW:W*.86});}
     y+=u*.055*k;matchStrip(W/2,y,W*.86,u,P,{vc:PUR,size:k});
   }else if(champ){
-    text((S.evStage||'FINAL').toUpperCase(),W/2,y,u*.032*k,{f:MONT,w:'800',c:'#fff',spacing:3,maxW:W*.9});
+    text((S.evStage||'FINAL').toUpperCase(),W/2,y,u*.058*k,{f:MONT,w:'italic 800',c:'#fff',spacing:2,maxW:W*.9,shadow:6});
     y+=u*.12*k;text('CHAMPIONS',W/2,y,u*.13*k,{c:YEL,maxW:W*.9,shadow:8});
     const bw=Math.min(W*.66,u*.66),bh=u*.27*k,pt=u*.05*k,bt=y+u*.09*k;pent(W/2,bt,bw,bh,pt);
     rays(W/2,bt,u*.2*k,hexA(YEL,.5));badge(imgs.aLogo,S.aName,W/2,bt,u*.1*k,P,false);
@@ -1155,7 +1157,7 @@ function drawScore(W,H,P,u){
     text((S.result||'').toUpperCase(),W/2,bt+u*.23*k,u*.03*k,{f:"'Bungee'",w:'400',c:YEL,maxW:bw*.86});
     if(S.potm)text(S.potm.toUpperCase(),W/2,bt+bh+pt+u*.06*k,u*.03*k,{f:MONT,w:'800',c:'#fff',maxW:W*.86});
   }else{
-    text(`${fx?'MATCH DAY':'FINAL RESULT'} · ${S.evStage||''}`.toUpperCase(),W/2,y,u*.032*k,{f:MONT,w:'800',c:'#fff',spacing:2,maxW:W*.9});
+    text(`${S.evStage||''} · ${fx?'MATCH DAY':'FINAL RESULT'}`.toUpperCase(),W/2,y,u*.052*k,{f:MONT,w:'italic 800',c:'#fff',spacing:1,maxW:W*.92,shadow:6});
     y+=u*.1*k;vsText(S.aName,S.bName,W/2,y,u*.095*k,{c:YEL,vc:'#fff',maxW:W*.92,shadow:8});
     const bw=Math.min(W*.33,u*.38),bh=u*(fx?.22:.25)*k,pt=u*.05*k,bt=y+u*.09*k,gap=bw/2+u*.09;
     for(const[img,name,score,det,cx]of[[imgs.aLogo,S.aName,S.aScore,S.aDetail,W/2-gap],[imgs.bLogo,S.bName,S.bScore,S.bDetail,W/2+gap]]){
@@ -1218,7 +1220,7 @@ function drawSide(W,H,P,u,pop){
   if(!pop){
     // ---- bold split ----
     const kick=award?[momMatch()?S.evStage:'',S.plTeam].filter(Boolean).join(' · '):(S.evStage||'');
-    y+=u*.065*s;text(kick.toUpperCase(),x0,y,u*.036*s,{align:'left',f:'Oswald',w:'700',c:'rgba(0,0,0,.62)',spacing:3,maxW:mw(y)});
+    y+=u*.075*s;text(kick.toUpperCase(),x0,y,u*.054*s,{align:'left',f:'Oswald',w:'700',c:'rgba(0,0,0,.78)',spacing:2,maxW:mw(y)});
     const[a1,a2]=award||champ?[n1,n2]:fx?['MATCH','DAY']:['FINAL','RESULT'];
     if(a1){y+=u*.11*s;text(a1.toUpperCase(),x0,y,u*.1*s,{align:'left',f:'Oswald',w:'500',c:INK,maxW:mw(y)});}
     y+=u*.145*s;const sz=u*.14*s,m2=mw(y);
@@ -1255,7 +1257,7 @@ function drawSide(W,H,P,u,pop){
     const title=(award?S.awTitle:champ?'CHAMPIONS':fx?'MATCH DAY':'FINAL RESULT')||'';
     const w=title.toUpperCase().split(/\s+/),half=Math.ceil(w.length/2),lines=champ?[title.toUpperCase()]:w.length>1?[w.slice(0,half).join(' '),w.slice(half).join(' ')]:[w[0]];
     lines.forEach((l,i)=>{y+=u*(i?.105:.115)*s*(champ?1.3:1);text(l,x0,y,u*.12*s*(champ?1.3:1),{align:'left',c:INK,maxW:mw(y)});});
-    if(!award){y+=u*.06*s;text((S.evStage||'').toUpperCase(),x0,y,u*.036*s,{align:'left',f:'Oswald',w:'700',c:P.sec,spacing:3,maxW:mw(y)});}
+    if(!award){y+=u*.075*s;text((S.evStage||'').toUpperCase(),x0,y,u*.058*s,{align:'left',f:'Oswald',w:'700',c:P.sec,spacing:2,maxW:mw(y)});}
     const BB="'Bebas Neue'",box=(yy,h,label,size,fill,col,tx=x0,f=BB)=>{ctx.font=font('400',size,f);const tw=Math.min(ctx.measureText(label).width,mw(yy+h)-u*.02-(tx-x0));
       const bw=Math.min(tx+tw+u*.06,(st?W:G.edge(yy+h))+u*.03),sk=h*.25;poly([[0,yy],[bw+sk,yy],[bw,yy+h],[0,yy+h]]);ctx.fillStyle=fill;ctx.fill();
       text(label,tx,f===BB?yy+h*.8:yy+h*.54,size,{align:'left',c:col,f,base:f===BB?'alphabetic':'middle',maxW:bw-tx-u*.02});};
